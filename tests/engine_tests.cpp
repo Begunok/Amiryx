@@ -283,6 +283,50 @@ int main() {
         std::remove(path);
         std::cout << "PASS: queued face inset, undo, redo and project reopen\n";
     }
+    {
+        const char* path = "tests/vertex-colors-roundtrip.lunoryx";
+        InitializeStudio();
+        g_Objects = {GameObject("Color fill")};
+        g_Objects[0].Selected = true;
+        g_SelectedObjectIndex = 0;
+        g_Modeling = ModelingState();
+        g_Modeling.Edit = true;
+        StudioMesh surface;
+        surface.Positions={0,0,0, 1,0,0, 2,0,0, 0,1,0, 1,1,0, 2,1,0};
+        surface.Faces={{0,1,4,3},{1,2,5,4}};
+        Model::SetEditable(g_Objects[0],surface);
+        SelectMeshBoundaryEdges();
+        assert(g_Modeling.Mode==1 && g_Modeling.Edges.size()==7 && g_Modeling.Selected.size()==6);
+        for(auto index:g_Modeling.Selected) {
+            const auto &edge=g_Modeling.Edges.at(index);
+            assert(Model::Edge(edge.first,edge.second)!=Model::Edge(1,4));
+        }
+        g_Modeling.Mode=0;
+        const auto initial = Model::Editable(g_Objects[0]);
+        assert(initial.Colors.empty() && initial.Positions.size() > 3);
+        g_Modeling.Selected = {0};
+        InvertModelSelection();
+        assert(!g_Modeling.Selected.count(0) && g_Modeling.Selected.size()+1 == initial.Positions.size()/3);
+        InvertModelSelection();
+        assert(g_Modeling.Selected == std::set<uint32_t>{0});
+        g_ObjectHistory.Clear();
+        QueueFillSelectedVertexColors({.25f,.5f,.75f});
+        assert(g_ModelBusy);
+        g_ModelJob.wait();PollModelJob();
+        const auto colored = Model::Editable(g_Objects[0]).Colors;
+        assert(colored.size()==initial.Positions.size() && colored[0]==.25f && colored[1]==.5f && colored[2]==.75f && colored[3]==1);
+        assert(g_ObjectHistory.Undo(g_Objects) && Model::Editable(g_Objects[0]).Colors.empty());
+        assert(g_ObjectHistory.Redo(g_Objects) && Model::Editable(g_Objects[0]).Colors==colored);
+        assert(SaveStudioProject(path) && LoadStudioProject(path));
+        assert(Model::Editable(g_Objects[0]).Colors==colored);
+        assert(ExportGLB("tests/vertex-colors-roundtrip.glb"));
+        tinygltf::TinyGLTF reader; tinygltf::Model gltf; std::string err,warn;
+        assert(reader.LoadBinaryFromFile(&gltf,&err,&warn,"tests/vertex-colors-roundtrip.glb"));
+        assert(gltf.meshes.at(0).primitives.at(0).attributes.count("COLOR_0")==1);
+        std::remove(path);std::remove("tests/vertex-colors-roundtrip.glb");
+        g_Modeling=ModelingState();
+        std::cout << "PASS: boundary/invert mesh selection, vertex fill, undo/redo, native reopen and GLB colors\n";
+    }
     TestSkySteps(packageKey);
     std::cout << "PASS: Lua bounds, stack recovery, hostile metamethods, GLB buffer round trip\n";
 }

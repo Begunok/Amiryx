@@ -111,6 +111,20 @@ static std::set<uint32_t> SelectedModelVertices(const StudioMesh &m) {
         vertices.insert(m.Faces[face].begin(), m.Faces[face].end());
   return vertices;
 }
+static void QueueFillSelectedVertexColors(const std::array<float, 3> &rgb) {
+  if (!g_Modeling.Edit || g_ModelBusy || g_PhysicsRunning ||
+      g_AnimationPreview || g_SelectedObjectIndex < 0 ||
+      size_t(g_SelectedObjectIndex) >= g_Objects.size()) return;
+  const auto &object = g_Objects[size_t(g_SelectedObjectIndex)];
+  if (!object.GeometryNodes.empty()) return;
+  const auto vertices = SelectedModelVertices(Model::Editable(object));
+  if (vertices.empty()) return;
+  QueueSelectedMesh([vertices, rgb](GameObject &o) {
+    auto mesh = Model::Editable(o);
+    Model::FillVertexColors(mesh, vertices, rgb);
+    Model::SetEditable(o, std::move(mesh));
+  });
+}
 static void ToggleModelEdit() {
   if(g_ModelBusy||g_PhysicsRunning||g_AnimationPreview)return;
   if(g_Modeling.Edit){g_Modeling.Edit=false;g_Modeling.Selected.clear();g_Selection.Dragging=false;return;}
@@ -122,7 +136,8 @@ static void ToggleModelEdit() {
 static void SelectAllViewport(bool deselect) {
   if(g_ModelBusy||g_PhysicsRunning||g_AnimationPreview)return;
   if(!g_Modeling.Edit){for(auto& o:g_Objects)o.Selected=!deselect&&o.Visible;g_SelectedObjectIndex=-1;for(size_t i=0;i<g_Objects.size();++i)if(g_Objects[i].Selected)g_SelectedObjectIndex=int(i);return;}
-  g_Modeling.Selected.clear();if(deselect||g_SelectedObjectIndex<0||size_t(g_SelectedObjectIndex)>=g_Objects.size())return;
+  g_Modeling.Selected.clear();
+  if(deselect||g_SelectedObjectIndex<0||size_t(g_SelectedObjectIndex)>=g_Objects.size())return;
   auto m=Model::Editable(g_Objects[size_t(g_SelectedObjectIndex)]);
   size_t count=g_Modeling.Mode==0?m.Positions.size()/3:m.Faces.size();
   if(g_Modeling.Mode==1){
@@ -132,6 +147,31 @@ static void SelectAllViewport(bool deselect) {
     count=edges.size();
   }
   for(uint32_t i=0;i<count;++i)g_Modeling.Selected.insert(i);
+}
+static void InvertModelSelection() {
+  if(!g_Modeling.Edit||g_ModelBusy||g_PhysicsRunning||g_AnimationPreview||
+     g_SelectedObjectIndex<0||size_t(g_SelectedObjectIndex)>=g_Objects.size()||
+     !g_Objects[size_t(g_SelectedObjectIndex)].GeometryNodes.empty())return;
+  const auto before=g_Modeling.Selected;
+  SelectAllViewport(false);
+  for(auto index:before)g_Modeling.Selected.erase(index);
+}
+static void SelectMeshBoundaryEdges() {
+  if(!g_Modeling.Edit||g_ModelBusy||g_PhysicsRunning||g_AnimationPreview||
+     g_SelectedObjectIndex<0||size_t(g_SelectedObjectIndex)>=g_Objects.size()||
+     !g_Objects[size_t(g_SelectedObjectIndex)].GeometryNodes.empty())return;
+  auto mesh=Model::Editable(g_Objects[size_t(g_SelectedObjectIndex)]);
+  std::map<uint64_t, size_t> uses;
+  for(const auto &face:mesh.Faces)
+    for(size_t i=0;i<face.size();++i)
+      ++uses[Model::Edge(face[i],face[(i+1)%face.size()])];
+  g_Modeling.Mode=1;
+  g_Modeling.Selected.clear();
+  g_Modeling.Edges.clear();
+  for(const auto &[edge,count]:uses) {
+    if(count==1) g_Modeling.Selected.insert(uint32_t(g_Modeling.Edges.size()));
+    g_Modeling.Edges.push_back({uint32_t(edge>>32),uint32_t(edge)});
+  }
 }
 static void RenderModelTools() {
   if (ImGui::CollapsingHeader("Mesh Edit / Modifiers",
@@ -156,6 +196,22 @@ static void RenderModelTools() {
       ImGui::SameLine();
       if (ImGui::Button("Deselect"))
         g_Modeling.Selected.clear();
+      ImGui::SameLine();
+      if (ImGui::Button("Invert selection"))
+        InvertModelSelection();
+      if (ImGui::Button("Select boundary edges"))
+        SelectMeshBoundaryEdges();
+      if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("Find edges used by exactly one face. Interior and nonmanifold edges are not selected.");
+      static float vertexColor[3] = {1.f, .2f, .1f};
+      ImGui::ColorEdit3("Vertex color (linear RGB)", vertexColor,
+                        ImGuiColorEditFlags_Float | ImGuiColorEditFlags_DisplayRGB);
+      ImGui::BeginDisabled(g_Modeling.Selected.empty() || g_AnimationPreview);
+      if (ImGui::Button("Fill selected vertices"))
+        QueueFillSelectedVertexColors({vertexColor[0], vertexColor[1], vertexColor[2]});
+      ImGui::EndDisabled();
+      if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("Apply a color multiplier to the selected vertices, edge endpoints, or face corners.");
       static float offset[3] = {0, .1f, 0}, extrude = .25f, inset = .1f, weld = .001f;
       ImGui::DragFloat3("Element offset", offset, .01f);
       if (ImGui::Button("Move elements")) {
