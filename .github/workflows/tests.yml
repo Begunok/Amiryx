@@ -114,7 +114,7 @@ jobs:
       - name: Address, undefined behavior and leak checks
         run: |
           make clean
-          make -j2 test-integration test-kernels test-physics EXTRA_CXXFLAGS='-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer' EXTRA_LDFLAGS='-fsanitize=address,undefined'
+          make -j2 test-animation test-integration test-kernels test-physics EXTRA_CXXFLAGS='-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer' EXTRA_LDFLAGS='-fsanitize=address,undefined'
         env:
           ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
           UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
@@ -173,6 +173,8 @@ jobs:
           & ./modeling_tests.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & ./core_tests.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & ./animation_tests.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & ./hmac_tests.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
