@@ -283,6 +283,71 @@ int main() {
         std::remove(path);
         std::cout << "PASS: queued face inset, undo, redo and project reopen\n";
     }
+    for (int mode=0; mode<2; ++mode) {
+        InitializeStudio();
+        g_Objects = {GameObject("Snap")};
+        auto &object = g_Objects[0];
+        object.Selected = true;
+        object.Position[0] = 4;
+        object.Scale[0] = 2;
+        g_SelectedObjectIndex = 0;
+        g_Modeling = ModelingState();
+        g_Modeling.Edit = true;
+        g_Modeling.Mode = mode;
+        g_Modeling.Object = object.Id;
+        g_Modeling.Edges = {{0,1},{0,2},{1,2},{3,4},{3,5},{4,5}};
+        g_Modeling.Selected = {0};
+        StudioMesh surface;
+        surface.Positions={0,0,0, 1,0,0, 0,1,0, 2,0,2, 4,0,2, 2,1,2};
+        surface.Faces={{0,1,2},{3,4,5}};
+        Model::SetEditable(object,surface);
+        g_ObjectHistory.Clear();
+        object.Visible=false;
+        QueueSnapElements(3,mode?4:3);
+        assert(!g_ModelBusy);
+        object.Visible=true;
+        // Project the unselected target to the exact center of an offscreen
+        // ImGui viewport. X-Ray avoids requiring an OpenGL depth attachment.
+        const float target[3]={mode?10.f:8.f,0,2};
+        ImGui::CreateContext();
+        auto &io=ImGui::GetIO();
+        io.IniFilename=nullptr;
+        io.DisplaySize={800,600};
+        io.ConfigInputTrickleEventQueue=false;
+        unsigned char *pixels=nullptr;
+        int w=0,h=0;
+        io.Fonts->GetTexDataAsRGBA32(&pixels,&w,&h);
+        g_Studio.SceneMin={0,0};
+        g_Studio.SceneSize=io.DisplaySize;
+        g_Studio.SceneHovered=true;
+        g_Selection.Tool=0;
+        const bool oldXRay=g_Selection.XRay;
+        io.AddKeyEvent(ImGuiKey_V,true);
+        for (int step=0;step<3;++step) {
+            g_Selection.XRay=step>0;
+            io.AddMousePosEvent(400,300);
+            io.AddMouseButtonEvent(0,step!=1);
+            ImGui::NewFrame();
+            ImGui::Begin("Snap viewport");
+            DrawModelSelection(16,0,0,target);
+            ImGui::End();
+            ImGui::EndFrame();
+            assert(g_ModelBusy==(step==2));
+        }
+        g_Selection.XRay=oldXRay;
+        ImGui::DestroyContext();
+        assert(g_ModelBusy);
+        g_ModelJob.wait(); PollModelJob();
+        const auto moved = Model::Editable(g_Objects[0]).Positions;
+        assert(moved[0]==(mode?2.5f:2.f) && moved[2]==2.f);
+        assert(moved[3]==(mode?3.5f:1.f) && moved[5]==(mode?2.f:0.f));
+        assert(g_Objects[0].Position[0]==4 && g_Objects[0].Scale[0]==2);
+        assert(g_ObjectHistory.Undo(g_Objects));
+        assert(Model::Editable(g_Objects[0]).Positions==surface.Positions);
+        assert(!g_ObjectHistory.Undo(g_Objects));
+        assert(g_ObjectHistory.Redo(g_Objects) && Model::Editable(g_Objects[0]).Positions==moved);
+        std::cout << "PASS: snap selection, hidden mesh guard and undo/redo, mode " << mode << '\n';
+    }
     for (int mode=0; mode<3; ++mode) {
         InitializeStudio();
         g_Objects = {GameObject("Move")};

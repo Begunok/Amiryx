@@ -57,6 +57,44 @@ static void TestInset() {
                before.FaceMaterials==bad.FaceMaterials && before.Seams==bad.Seams);
     }
 }
+static void TestSnap() {
+    StudioMesh original;
+    original.Positions={0,0,0, 1,0,0, 0,1,0, 2,0,2, 4,0,2, 2,1,2};
+    original.Faces={{0,1,2},{3,4,5}};
+    original.FaceMaterials={1,2};
+    original.Seams={Model::Edge(0,1)};
+    original.Colors.assign(18,.75f);
+    original.UV.assign(12,.25f);
+    auto mesh=original;
+    Model::SnapElements(mesh,{0,1},4,3);
+    assert(mesh.Positions[0]==2.5f && mesh.Positions[3]==3.5f);
+    assert(mesh.Positions[2]==2 && mesh.Positions[5]==2);
+    assert(std::equal(mesh.Positions.begin()+6,mesh.Positions.end(),original.Positions.begin()+6));
+    assert(mesh.Faces==original.Faces && mesh.Seams==original.Seams &&
+           mesh.Colors==original.Colors && mesh.FaceMaterials==original.FaceMaterials &&
+           mesh.UV==original.UV);
+    auto exact=original;
+    exact.Positions[0]=1e8f;
+    exact.Positions[9]=.0001f;
+    Model::SnapElements(exact,{0},3,3);
+    assert(exact.Positions[0]==exact.Positions[9]);
+    for (int kind=0;kind<6;++kind) {
+        auto bad=original;
+        if(kind==5) {bad.Positions[9]=1e8f;bad.Positions[3]=100.f;}
+        const auto before=bad;
+        bool rejected=false;
+        try {
+            std::set<uint32_t> selection={0};
+            if(kind==0) selection.clear();
+            if(kind==5) selection.insert(1);
+            const uint32_t a=kind==1?0:kind==2?6:kind==3?1:3;
+            Model::SnapElements(bad,selection,a,kind==4?2:a);
+        } catch(const std::runtime_error&) { rejected=true; }
+        assert(rejected && before.Positions==bad.Positions && before.Faces==bad.Faces &&
+               before.Normals==bad.Normals && before.Indices==bad.Indices);
+    }
+    std::cout << "PASS: vertex and edge midpoint snapping, attributes and atomic rejection\n";
+}
 static void TestProportionalMove() {
     using Model::MoveFalloff;
     StudioMesh original;
@@ -114,6 +152,7 @@ static void TestSelectedVertexColor() {
 }
 int main(){
     TestInset();
+    TestSnap();
     TestProportionalMove();
     TestSelectedVertexColor();
     GameObject cube("Cube");auto mesh=Model::FromObject(cube);Model::Polygonize(mesh);assert(mesh.Faces.size()==6);Model::ToObject(cube,mesh);assert(std::abs(Volume(cube)-1)<1e-6);

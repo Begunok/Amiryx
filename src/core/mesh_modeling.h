@@ -578,6 +578,49 @@ inline void SetEditable(GameObject &o, StudioMesh m) {
     Evaluate(o);
   }
 }
+// A vertex uses a == b. An edge target is its geometric midpoint,
+// not the screen-space midpoint (these differ under perspective).
+inline void SnapElements(StudioMesh &mesh, const std::set<uint32_t> &selected,
+                         uint32_t a, uint32_t b) {
+  Check(mesh);
+  const size_t count = mesh.Positions.size() / 3;
+  if (selected.empty() || *selected.rbegin() >= count || a >= count || b >= count ||
+      selected.count(a) || selected.count(b))
+    throw std::runtime_error("Choose a stationary snap target outside the selection");
+  if (a != b) {
+    bool found = false;
+    for (const auto &face : mesh.Faces)
+      for (size_t i = 0; i < face.size(); ++i)
+        if (Edge(face[i], face[(i+1)%face.size()]) == Edge(a,b)) found = true;
+    if (!found) throw std::runtime_error("Snap target is not a mesh edge");
+  }
+  auto next = mesh;
+  for (size_t k = 0; k < 3; ++k) {
+    double sum = 0;
+    for (auto v : selected) sum += mesh.Positions[size_t(v)*3+k];
+    const double center = sum / selected.size();
+    const double target = (double(mesh.Positions[size_t(a)*3+k]) +
+                           mesh.Positions[size_t(b)*3+k]) * .5;
+    for (auto v : selected) {
+      auto &x = next.Positions[size_t(v)*3+k];
+      const double value = (double(x) - center) + target;
+      if (!std::isfinite(value) || std::abs(value) > 1e8)
+        throw std::runtime_error("Snap exceeds mesh coordinate limits");
+      x = float(value);
+    }
+  }
+  Triangulate(next);
+  if (next.Faces != mesh.Faces)
+    throw std::runtime_error("Snap would remove polygon corners");
+  for (size_t i = 0; i < next.Indices.size(); i += 3) {
+    const auto x = next.Indices[i], y = next.Indices[i+1], z = next.Indices[i+2];
+    if (!selected.count(x) && !selected.count(y) && !selected.count(z)) continue;
+    const auto p = Point(next,x);
+    const auto n = Cross(Subtract(Point(next,y),p),Subtract(Point(next,z),p));
+    if (!(Dot(n,n) > 0)) throw std::runtime_error("Snap would collapse a face");
+  }
+  mesh = std::move(next);
+}
 inline void Extrude(StudioMesh &m, const std::set<uint32_t> &selection,
                     float distance) {
   if (selection.empty() || !std::isfinite(distance) ||
