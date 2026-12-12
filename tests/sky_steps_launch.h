@@ -34,9 +34,9 @@ static void LaunchSkySteps(const std::filesystem::path& dir, const std::string& 
   std::wstring block;
   for (const auto& setting : settings) {
     block += setting;
-    block.push_back(L'\\0');
+    block.push_back(L'\0');
   }
-  block.push_back(L'\\0');
+  block.push_back(L'\0');
   STARTUPINFOW startup{};
   startup.cb = sizeof(startup);
   PROCESS_INFORMATION info{};
