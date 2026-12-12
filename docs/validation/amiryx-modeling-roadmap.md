@@ -13,7 +13,7 @@ existing Amiryx editor style and project compatibility are retained.
 | 5 | Inset as a region | Adjacent faces share inset rims; concavity and invalid input checked | Planned |
 | 6 | Loop cut with preview | Cancel leaves the mesh unchanged; UV/material interpolation tested | Planned |
 | 7 | Knife with vertex snapping | Exact vertex/edge hits; invalid cuts rejected atomically | Planned |
-| 8 | Vertex and edge snap | World/local targets honor visibility; stable undo | Planned |
+| 8 | Vertex and edge snap | World/local targets honor visibility; stable undo | [Same-mesh vertex and edge midpoint](mesh-snap.md); depth and matrix validation pending |
 | 9 | Proportional editing | Adjustable radius and falloff, with bounded selection and undo | Implemented for Move Elements; matrix pending |
 | 10 | Paint vertex colors | Bounded brush stroke, selection mask, linear RGB and export parity | Planned |
 

@@ -140,6 +140,20 @@ static void QueueMoveElements(const std::array<float, 3> &delta,
     Model::SetEditable(o, std::move(mesh));
   });
 }
+static void QueueSnapElements(uint32_t a, uint32_t b) {
+  if (!g_Modeling.Edit || g_ModelBusy || g_PhysicsRunning || g_AnimationPreview ||
+      g_SelectedObjectIndex < 0 || size_t(g_SelectedObjectIndex) >= g_Objects.size()) return;
+  const auto &o = g_Objects[size_t(g_SelectedObjectIndex)];
+  if (!o.Visible || !o.GeometryNodes.empty() || !o.Modifiers.empty() ||
+      o.Id != g_Modeling.Object) return;
+  const auto selected = SelectedModelVertices(Model::Editable(o));
+  if (selected.empty()) return;
+  QueueSelectedMesh([selected,a,b](GameObject &object) {
+    auto mesh = Model::Editable(object);
+    Model::SnapElements(mesh,selected,a,b);
+    Model::SetEditable(object,std::move(mesh));
+  });
+}
 static void ToggleModelEdit() {
   if(g_ModelBusy||g_PhysicsRunning||g_AnimationPreview)return;
   if(g_Modeling.Edit){g_Modeling.Edit=false;g_Modeling.Selected.clear();g_Selection.Dragging=false;return;}
@@ -205,6 +219,8 @@ static void RenderModelTools() {
       const char *modes[] = {"Vertices", "Edges", "Faces"};
       if (ImGui::Combo("Selection", &g_Modeling.Mode, modes, 3))
         g_Modeling.Selected.clear();
+      if (g_Modeling.Mode != 2)
+        ImGui::TextWrapped("Point tool: hold V and click the green target to snap the selection center to a vertex or edge midpoint. Requires a visible mesh without modifiers.");
       ImGui::Text("Selected: %d", int(g_Modeling.Selected.size()));
       if (ImGui::Button("Select all"))
         SelectAllViewport(false);
@@ -437,6 +453,13 @@ static void DrawModelSelection(float distance, float pitch, float yaw,
   };
   auto *draw = ImGui::GetWindowDrawList();
   auto mouse = ImGui::GetIO().MousePos;
+  const bool snapping = g_Selection.Tool == 0 && g_Modeling.Mode != 2 &&
+      !g_ModelBusy && !g_AnimationPreview && o.Visible && o.Modifiers.empty() &&
+      g_Studio.SceneHovered && !ImGui::GetIO().WantTextInput &&
+      !ImGui::IsMouseDown(1) && ImGui::IsKeyDown(ImGuiKey_V) &&
+      !g_Modeling.Selected.empty() && !ImGuizmo::IsUsing();
+  const auto moving = snapping ? SelectedModelVertices(m) : std::set<uint32_t>{};
+  ImVec2 snapScreen;
   uint32_t nearest = 0;
   float best = 144;
   bool found = false;
@@ -475,8 +498,15 @@ static void DrawModelSelection(float distance, float pitch, float yaw,
     }
     float d =
         (q.x - mouse.x) * (q.x - mouse.x) + (q.y - mouse.y) * (q.y - mouse.y);
-    if(g_Modeling.Mode==1){auto edge=g_Modeling.Edges[i];auto a=screen(Model::Point(m,edge.first)),b=screen(Model::Point(m,edge.second));d=StudioSegmentDistance2(mouse.x,mouse.y,a.x,a.y,b.x,b.y);}
+    if(!snapping && g_Modeling.Mode==1){auto edge=g_Modeling.Edges[i];auto a=screen(Model::Point(m,edge.first)),b=screen(Model::Point(m,edge.second));d=StudioSegmentDistance2(mouse.x,mouse.y,a.x,a.y,b.x,b.y);}
+    if (snapping) {
+      const auto edge = g_Modeling.Mode == 1 ? g_Modeling.Edges[i] : std::make_pair(i,i);
+      if (moving.count(edge.first) || moving.count(edge.second) ||
+          (!g_Selection.XRay && depth.empty()) ||
+          !StudioProjectPoint(clip,p,0,0,1,1).Valid) d = 144;
+    }
     if (d < best) {
+      snapScreen = q;
       best = d;
       nearest = i;
       found = true;
@@ -491,7 +521,17 @@ static void DrawModelSelection(float distance, float pitch, float yaw,
     } else
       draw->AddCircleFilled(q, selected ? 4 : 2, color);
   }
+  if (snapping && found)
+    draw->AddCircle(snapScreen, 8.f, IM_COL32(70, 255, 110, 255), 20, 2.f);
   draw->PopClipRect();
+  if (snapping) {
+    if (found && ImGui::IsMouseClicked(0)) {
+      const auto edge = g_Modeling.Mode == 1 ? g_Modeling.Edges[nearest]
+                                             : std::make_pair(nearest,nearest);
+      QueueSnapElements(edge.first,edge.second);
+    }
+    return;
+  }
   if (g_Selection.Tool==0 && !g_ModelBusy && !g_AnimationPreview && !ImGui::IsMouseDown(1) && g_Studio.SceneHovered && ImGui::IsMouseClicked(0) &&
       !ImGuizmo::IsOver()) {
     if (!ImGui::GetIO().KeyCtrl&&!ImGui::GetIO().KeyShift)
