@@ -28,5 +28,11 @@ static void TestSkySteps() {
   assert(assets.size() == 1);
 #endif
   ShutdownLuaState();
+  // Release directory handles before removing the Windows fixture, as in V13.
+  {
+    std::lock_guard<std::recursive_mutex> lock(AssetPolicyMutex());
+    ConfinedAssetPolicies().clear();
+    AssetRootAnchors().clear();
+  }
   fs::remove_all(dir);
 }

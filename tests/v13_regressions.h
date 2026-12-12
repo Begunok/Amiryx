@@ -101,9 +101,14 @@ static void CheckV13Regressions() {
     assert(root["objects"].back()["position"][0]==0&&root["scripts"][1]["code"]=="return {answer=44}");
     StopSimulation();
 
+    // Reload compacts allocated scripts: slots 2 and 3 now hold the two
+    // Lua modules. Never reuse their Module flags for a C# entry point.
+    auto& normal=StudioScripts()[4];
+    auto& helper=StudioScripts()[5];
+    assert(!normal.Allocated && !helper.Allocated);
     const char* configured=TestEnvironment("LUNORYX_CSHARP_WORKER");
     if(configured||AssetExists(ManagedWorkerPath())){
-        auto& normal=StudioScripts()[2];normal.Allocated=true;normal.Language=1;
+        normal.Allocated=true;normal.Module=false;normal.Language=1;
         std::strcpy(normal.Name,"Mover.cs");std::strcpy(normal.Code,R"CS(
 using Luaryx;using System.Text.Json.Nodes;
 public sealed class Mover:Script {
@@ -113,7 +118,7 @@ public sealed class Mover:Script {
     public override void OnUpdate(float dt){cube.Position=cube.Position+new Vector3(dt,0,0);}
     public override void OnMessage(string name,JsonNode? value){if(name=="lua")cube.SetProperty("reply",value);}
 })CS");
-        auto& helper=StudioScripts()[3];helper.Allocated=true;helper.Module=true;helper.Language=1;
+        helper.Allocated=true;helper.Module=true;helper.Language=1;
         std::strcpy(helper.Name,"Helper.cs");std::strcpy(helper.Code,"public static class Helper { public const int Value=17; }");
         InitLuaState();CheckLua("function on_message(name,value) if name=='managed' then luaryx.find('Shared'):property('received',tonumber(value)) end end");
         g_CSharpTrusted=true;StartManagedScripts();if(!g_ManagedWorker.Running())std::cerr<<"C# start failure: "<<g_LastLuaError<<"\n"<<g_ConsoleOutput.substr(g_ConsoleOutput.size()>4096?g_ConsoleOutput.size()-4096:0);assert(g_ManagedWorker.Running());
