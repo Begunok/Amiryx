@@ -57,8 +57,30 @@ static void TestInset() {
                before.FaceMaterials==bad.FaceMaterials && before.Seams==bad.Seams);
     }
 }
+static void TestSelectedVertexColor() {
+    StudioMesh m;
+    m.Positions={0,0,0, 1,0,0, 0,1,0};
+    m.Faces={{0,1,2}};m.UV={0,0,1,0,0,1};m.Seams={Model::Edge(0,1)};
+    Model::Triangulate(m);
+    auto before=m;
+    Model::FillVertexColors(m,{0,2},{.2f,.4f,.8f});
+    assert((m.Colors==std::vector<float>{.2f,.4f,.8f,1,1,1,.2f,.4f,.8f}));
+    assert(m.Faces==before.Faces&&m.Positions==before.Positions&&m.Indices==before.Indices&&m.UV==before.UV&&m.Seams==before.Seams);
+    Model::FillVertexColors(m,{1,2},{.3f,.6f,.9f});
+    const auto colors=m.Colors;
+    assert((colors==std::vector<float>{.2f,.4f,.8f,.3f,.6f,.9f,.3f,.6f,.9f}));
+    for (int kind=0;kind<3;++kind) {
+        bool rejected=false;
+        try {
+            auto selection=kind==0?std::set<uint32_t>{}:kind==1?std::set<uint32_t>{0,3}:std::set<uint32_t>{0};
+            Model::FillVertexColors(m,selection,{1,kind==2?std::numeric_limits<float>::quiet_NaN():1.f,1});
+        } catch (const std::runtime_error&) { rejected=true; }
+        assert(rejected&&m.Colors==colors);
+    }
+}
 int main(){
     TestInset();
+    TestSelectedVertexColor();
     GameObject cube("Cube");auto mesh=Model::FromObject(cube);Model::Polygonize(mesh);assert(mesh.Faces.size()==6);Model::ToObject(cube,mesh);assert(std::abs(Volume(cube)-1)<1e-6);
     auto original=cube;StudioModifier array;array.Type=StudioModifier::Array;array.Offset[0]=2;Model::AddModifier(cube,array);assert(cube.Faces.size()==12&&cube.BaseMesh.Faces.size()==6);Model::ApplyModifiers(cube);assert(cube.Modifiers.empty());
     GameObject other("Other");other.Position[0]=.5f;auto u=Model::Boolean(original,other,0),d=Model::Boolean(original,other,1),i=Model::Boolean(original,other,2);assert(std::abs(Volume(u)-1.5)<1e-5&&std::abs(Volume(d)-.5)<1e-5&&std::abs(Volume(i)-.5)<1e-5);

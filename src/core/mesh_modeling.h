@@ -68,6 +68,21 @@ inline void Check(const StudioMesh &m) {
     if (!std::isfinite(color) || color < 0 || color > 1)
       throw std::runtime_error("Invalid vertex color");
 }
+// Mesh vertex colors are linear RGB multipliers. White preserves the
+// existing object/material color on vertices that were not painted.
+inline void FillVertexColors(StudioMesh &m, const std::set<uint32_t> &selection,
+                             const std::array<float, 3> &rgb) {
+  if (selection.empty()) throw std::runtime_error("Select mesh elements to color");
+  for (float v : rgb)
+    if (!std::isfinite(v) || v < 0.f || v > 1.f)
+      throw std::runtime_error("Vertex color must be finite RGB within 0..1");
+  Check(m);
+  if (*selection.rbegin() >= m.Positions.size() / 3)
+    throw std::runtime_error("Selected vertex is outside the mesh");
+  if (m.Colors.empty()) m.Colors.assign(m.Positions.size(), 1.f);
+  for (auto v : selection)
+    std::copy(rgb.begin(), rgb.end(), m.Colors.begin() + size_t(v) * 3);
+}
 inline void Triangulate(StudioMesh &m) {
   m.Indices.clear();
   size_t work=0;
