@@ -1,5 +1,6 @@
 #pragma once
-static void TestSkySteps() {
+#include "sky_steps_launch.h"
+static void TestSkySteps([[maybe_unused]] const TestPackageKey& fixture) {
   namespace fs = std::filesystem;
   const auto dir = fs::temp_directory_path() / ("sky-steps-" + std::to_string(std::random_device{}()));
   assert(fs::create_directory(dir));
@@ -20,12 +21,34 @@ static void TestSkySteps() {
   g_Objects[1].Position[0] = 0;
   assert(OpenProjectFolder(project.u8string()));
   assert(g_Objects[1].Position[0] == .25f);
+  const auto saved = nlohmann::json::parse(ReadAssetFile(g_OpenedProject));
+  assert(saved.contains("project"));
+  assert(saved.at("scripts").at(0).at("file") == "scripts/Main.amiryx");
 #ifndef __APPLE__
   const auto output = (dir / "Steps.exe").u8string();
-  assert(BuildStudioGame(output));
+  // The instrumented test runner can exceed the runtime size budget.
+  // Manifest-only checks do not execute the opaque prefix.
+  bool launch = false;
+  std::string runtime = (dir / "runtime.bin").u8string();
+#ifdef __linux__
+  launch = TestEnvironment("LUNORYX_SKY_STEPS_RENDER") != nullptr;
+  if (launch)
+    runtime = fs::absolute("engine-testing").string();
+#endif
+  if (!launch) WriteAssetFile(runtime, "template", 8);
+  const auto logStart = g_ConsoleOutput.size();
+  if (!BuildStudioGame(output, runtime)) {
+    const auto offset = g_ConsoleOutput.size() > logStart ? logStart : 0;
+    throw std::runtime_error("Sky Steps packaging failed with " + runtime + ": " +
+                             g_ConsoleOutput.substr(offset));
+  }
   std::map<std::string,std::vector<unsigned char>> assets;
   assert(GamePackage::Read(output, assets));
   assert(assets.size() == 1);
+  const auto bundled = nlohmann::json::parse(assets.at("/__lunoryx_bundle__/project.lunoryx"));
+  assert(!bundled.contains("project"));
+  const auto& entry = bundled.at("scripts").at(0);
+  assert(!entry.contains("file") && entry.at("code") == g_Studio.Scripts[0].Code);
 #endif
   ShutdownLuaState();
   // Release directory handles before removing the Windows fixture, as in V13.
@@ -34,5 +57,11 @@ static void TestSkySteps() {
     ConfinedAssetPolicies().clear();
     AssetRootAnchors().clear();
   }
+#ifdef __linux__
+  if (launch) {
+    fs::remove_all(project);
+    LaunchSkySteps(dir, output, fixture);
+  }
+#endif
   fs::remove_all(dir);
 }
