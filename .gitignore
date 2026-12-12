@@ -54,3 +54,6 @@ __pycache__/
 /tests/*.pre-1.4.bak
 
 /tests/asset_io_tests
+/tests/game_saves_tests
+
+/tests/controller_input_tests

@@ -1,5 +1,5 @@
 [package]
-name = "lunoryx-kernels"
+name = "amiryx-kernels"
 version = "0.1.0"
 edition = "2021"
 rust-version = "1.85.1"
@@ -7,6 +7,8 @@ license = "MIT OR Apache-2.0"
 publish = false
 
 [lib]
+# Preserve the static archive name used by existing native build scripts.
+name = "lunoryx_kernels"
 crate-type = ["staticlib"]
 doctest = false
 

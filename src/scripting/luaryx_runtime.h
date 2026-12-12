@@ -2,7 +2,7 @@
 static std::vector<nlohmann::json> g_ToManagedMessages,g_ToLuaMessages;
 static int l_luaryx_emit(lua_State* L){
   size_t nameSize=0,valueSize=0;const char* name=luaL_checklstring(L,1,&nameSize);const char* value=luaL_optlstring(L,2,"null",&valueSize);
-  if(nameSize>128||valueSize>65536||g_ToManagedMessages.size()>=256)return luaL_error(L,"Luaryx message budget exceeded");
+  if(nameSize>128||valueSize>65536||g_ToManagedMessages.size()>=256)return luaL_error(L,"Amiryx Scripting message budget exceeded");
   auto payload=nlohmann::json::parse(value,value+valueSize);g_ToManagedMessages.push_back({{"name",std::string(name,nameSize)},{"value",std::move(payload)}});return 0;
 }
 static void InstallLuaryxApi(lua_State* L){
@@ -20,8 +20,34 @@ luaryx={emit=luaryx_emit,version='1.0',language='Lua 5.4'}
 function luaryx.get(id) if object_index(id)<0 then return nil end;return setmetatable({id=id},Entity) end
 function luaryx.create(name,kind) return luaryx.get(object_id(add_object(name,kind or 'cube'))) end
 function luaryx.find(name) local ids=find_objects(name);if #ids>1 then error('Ambiguous name; use a stable entity ID',2) end;return ids[1] and luaryx.get(ids[1]) end
+amiryx=luaryx
+-- State lives only in the calling script. No wall clock or host callbacks.
+local function finite(value)
+    return type(value)=='number' and value > -math.huge and value < math.huge
+end
+local function timer(seconds)
+    assert(finite(seconds) and seconds >= 0, 'Expected nonnegative finite seconds')
+    local elapsed=0.0
+    return function(dt)
+        assert(finite(dt) and dt >= 0, 'Expected nonnegative finite dt')
+        elapsed=math.min(seconds,elapsed+dt)
+        local done=elapsed >= seconds
+        return done and 1.0 or elapsed/seconds, done
+    end
+end
+amiryx.timer=timer
+function amiryx.tween(first,last,seconds)
+    assert(finite(first) and finite(last), 'Expected finite tween endpoints')
+    local step=timer(seconds)
+    return function(dt)
+        local t,done=step(dt)
+        if done then return last,true end
+        if t==0 or first==last then return first,false end
+        return (1-t)*first+t*last,false
+    end
+end
 )LUA";
-  if(luaL_loadbufferx(L,profile,std::strlen(profile),"Luaryx API","t")!=LUA_OK||lua_pcall(L,0,0,0)!=LUA_OK)throw std::runtime_error("Cannot initialize Luaryx API");
+  if(luaL_loadbufferx(L,profile,std::strlen(profile),"Amiryx Scripting API","t")!=LUA_OK||lua_pcall(L,0,0,0)!=LUA_OK)throw std::runtime_error("Cannot initialize Amiryx Scripting API");
 }
 static int l_require_module(lua_State* L){
   size_t n=0;const char* requested=luaL_checklstring(L,1,&n);if(!n||n>63||std::memchr(requested,'\0',n)||std::strstr(requested,"..")||std::strchr(requested,'/')||std::strchr(requested,'\\')||std::strchr(requested,':'))return luaL_error(L,"Invalid project module name");
@@ -36,5 +62,5 @@ static int l_require_module(lua_State* L){
 }
 static void DispatchLuaryxMessages(){
   auto messages=std::move(g_ToLuaMessages);g_ToLuaMessages.clear();
-  for(const auto& message:messages){LuaStackGuard stack(g_LuaState);LuaExecutionGuard budget(g_LuaState);lua_getglobal(g_LuaState,"on_message");if(!lua_isfunction(g_LuaState,-1))continue;auto name=message.at("name").get<std::string>(),value=message.at("value").dump();lua_pushlstring(g_LuaState,name.data(),name.size());lua_pushlstring(g_LuaState,value.data(),value.size());if(lua_pcall(g_LuaState,2,0,0)!=LUA_OK)AppendConsole("Luaryx message: "+LuaErrorText(g_LuaState)+"\n");}
+  for(const auto& message:messages){LuaStackGuard stack(g_LuaState);LuaExecutionGuard budget(g_LuaState);lua_getglobal(g_LuaState,"on_message");if(!lua_isfunction(g_LuaState,-1))continue;auto name=message.at("name").get<std::string>(),value=message.at("value").dump();lua_pushlstring(g_LuaState,name.data(),name.size());lua_pushlstring(g_LuaState,value.data(),value.size());if(lua_pcall(g_LuaState,2,0,0)!=LUA_OK)AppendConsole("Amiryx Scripting message: "+LuaErrorText(g_LuaState)+"\n");}
 }

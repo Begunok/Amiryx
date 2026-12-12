@@ -128,7 +128,7 @@ end
 Getters: get_position, get_rotation, get_scale, get_color, get_material, get_velocity, get_property. Object tools: duplicate_object, remove_object, find_object, get_object_count, set_visible, set_wireframe, set_name, clear_scene. Mesh tools: make_editable, sculpt, merge_objects, mesh_operation. Audio: add_sound, play_sound, stop_sound.
 ### Standalone
 Tools > Game / Build assigns the startup script and builds Game.exe with scene/resources. Test the relocated EXE with the source files unavailable. The runtime contains the same animation and trigger systems.
-MCP: Amiryx.exe --mcp, stdio, separate headless scene. Save a project from MCP and open it in Studio; it does not attach to an already running editor. Detailed legacy API topics remain available under API reference in this window.)GUIDE",R"GUIDE(Индексы объектов строго с нуля. После удаления следующие индексы сдвигаются; вызывайте find_object(name) после изменения состава сцены. MCP использует стабильные ID.
+MCP: Amiryx.exe --mcp, stdio, separate headless scene. Read it at `amiryx://scene`; the legacy `lunoryx://scene` URI still works. Save a project from MCP and open it in Studio; it does not attach to an already running editor. Detailed legacy API topics remain available under API reference in this window.)GUIDE",R"GUIDE(Индексы объектов строго с нуля. После удаления следующие индексы сдвигаются; вызывайте find_object(name) после изменения состава сцены. MCP использует стабильные ID.
 ### Основной API
 ```lua
 local i = add_object('Box', 'cube') -- cube / pyramid / sphere / cylinder / plane
@@ -146,7 +146,7 @@ end
 Чтение: get_position, get_rotation, get_scale, get_color, get_material, get_velocity, get_property. Объекты: duplicate_object, remove_object, find_object, get_object_count, set_visible, set_wireframe, set_name, clear_scene. Меши: make_editable, sculpt, merge_objects, mesh_operation. Звук: add_sound, play_sound, stop_sound.
 ### Отдельная игра
 В Tools > Game / Build назначьте стартовый скрипт и соберите Game.exe со сценой и ресурсами. Проверьте EXE после переноса, без исходных файлов. Анимации и триггеры используют тот же код, что в редакторе.
-MCP: Amiryx.exe --mcp, транспорт stdio, отдельная сцена без интерфейса. Сохраните проект через MCP и откройте в Studio; подключение к запущенному редактору не выполняется. Подробная прежняя справка API доступна в разделе API reference этого окна.)GUIDE"}},
+MCP: Amiryx.exe --mcp, транспорт stdio, отдельная сцена без интерфейса. Новый URI сцены: `amiryx://scene`; старый `lunoryx://scene` продолжает работать. Сохраните проект через MCP и откройте в Studio; подключение к запущенному редактору не выполняется. Подробная прежняя справка API доступна в разделе API reference этого окна.)GUIDE"}},
 {{"07 · Fly, select and render","07 · Полёт, выделение и рендер"},{R"GUIDE(### Six directions
 The transform gizmo has positive and negative handles for X, Y and Z. Drag either end in either direction; the center supports plane/free translation.
 ### Free camera

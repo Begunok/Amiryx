@@ -2,7 +2,7 @@
 #include <cstddef>
 #include <cstdint>
 // Valid readable byte buffer; nullptr is allowed only for size == 0.
-#ifdef LUNORYX_KERNEL_BENCHMARK
+#if defined(AMIRYX_KERNEL_BENCHMARK) || defined(LUNORYX_KERNEL_BENCHMARK)
 extern "C" uint32_t lunoryx_crc32(const unsigned char *data, size_t size);
 #endif
 struct LunoryxWeldCell { int64_t X,Y,Z; uint32_t Ordinal; };

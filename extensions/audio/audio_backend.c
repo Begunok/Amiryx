@@ -32,8 +32,8 @@ static Voice *find_voice(uint64_t id) {
 static int ensure_engine(char error[256]) {
   if (!initialized) {
     ma_engine_config config = ma_engine_config_init();
-#ifdef LUNORYX_TESTING
-    if (getenv("LUNORYX_AUDIO_NULL")) {
+#if defined(AMIRYX_TESTING) || defined(LUNORYX_TESTING)
+    if (getenv("AMIRYX_AUDIO_NULL") || getenv("LUNORYX_AUDIO_NULL")) {
       config.noDevice = 1;
       config.sampleRate = 48000;
       config.channels = 2;
@@ -196,7 +196,7 @@ void studio_audio_unload_all(void) {
     if (voices[i].id)
       studio_audio_unload(voices[i].id);
 }
-#ifdef LUNORYX_TESTING
+#if defined(AMIRYX_TESTING) || defined(LUNORYX_TESTING)
 size_t studio_audio_loaded_count(void) {
   size_t count = 0;
   for (int i = 0; i < 64; ++i)

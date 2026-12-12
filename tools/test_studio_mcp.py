@@ -37,7 +37,12 @@ with tempfile.TemporaryDirectory(dir=Path.cwd()) as tmp:
     assert not call('remove_object',id=obj)['isError']
     assert not call('project_load',path=project)['isError']
     assert len(json.loads(call('scene_list')['content'][0]['text']))==1
-assert request('resources/read',{'uri':'lunoryx://scene'})['result']['contents']
+uris=[r['uri'] for r in request('resources/list')['result']['resources']]
+assert uris==['amiryx://scene','lunoryx://scene'],uris
+canonical=request('resources/read',{'uri':uris[0]})['result']['contents'][0]
+legacy=request('resources/read',{'uri':uris[1]})['result']['contents'][0]
+assert [canonical['uri'],legacy['uri']]==uris
+assert canonical['text']==legacy['text'] and canonical['mimeType']==legacy['mimeType']
 p.stdin.write('[]\n');p.stdin.flush();assert json.loads(p.stdout.readline())['error']['code']==-32600
 assert request('ping')['result']=={}
 p.stdin.close();p.wait(timeout=10);assert p.returncode==0,p.stderr.read()

@@ -59,6 +59,12 @@ static void CheckV13Regressions() {
     assert(readRejected&&writeRejected);assert(ReadAssetFile((outside/"asset.txt").u8string())==std::vector<unsigned char>(sentinel.begin(),sentinel.end()));
     ProjectFS::remove(folder/"pinned");ProjectFS::rename(folder/"original",folder/"pinned");
 #endif
+    for (int slot : {6,7}) {
+        auto& extra=StudioScripts()[slot];
+        extra.Allocated=extra.Module=true;
+        std::strcpy(extra.Name,slot==6?"Motion.amiryx":"Classic.lua");
+        std::strcpy(extra.Code,slot==6?"return amiryx.tween":"return luaryx.timer");
+    }
     auto& module=StudioScripts()[1];module.Allocated=true;module.Module=true;
     std::strcpy(module.Name,"Helpers.luaryx");std::strcpy(module.Code,"return {answer=42}");
     InitLuaState();CheckLua("assert(require('Helpers').answer==42); assert(require('Helpers')==require('Helpers'))");
@@ -68,6 +74,21 @@ static void CheckV13Regressions() {
     auto sourcePath=ConfinedAssetPath("scripts/Helpers.luaryx",g_ProjectDirectory);
     const std::string external="return {answer=43}";WriteAssetFileAtomic(sourcePath,external.data(),external.size());
     assert(OpenProjectFolder(folder.u8string()));InitLuaState();CheckLua("assert(require('Helpers').answer==43)");
+    CheckLua(R"LUA(
+        assert(amiryx==luaryx and amiryx.find("Shared").id==luaryx.find("Shared").id)
+        local move=require("Motion")(10,-10,2)
+        local clock=require("Classic")(1)
+        local x,done=move(0); assert(x==10 and not done)
+        x,done=move(0.5); assert(x==5 and not done)
+        assert(clock(0.25)==0.25)
+        assert(not pcall(move,-1) and not pcall(move,math.huge))
+        assert(not pcall(amiryx.timer,0/0))
+        assert(move(0.5)==0)
+        x,done=move(4); assert(x==-10 and done)
+        assert(move(1)==-10 and clock(1)==1)
+        local instant=amiryx.tween(1,2,0)
+        x,done=instant(0); assert(x==2 and done)
+    )LUA");
     g_ObjectHistory.Capture(g_Objects);std::strcpy(StudioScripts()[1].Code,"-- edited source");g_ObjectHistory.Capture(g_Objects);
     assert(g_ObjectHistory.Undo(g_Objects)&&std::string(StudioScripts()[1].Code)==external);
     assert(g_ObjectHistory.Redo(g_Objects)&&std::string(StudioScripts()[1].Code)=="-- edited source");assert(g_ObjectHistory.Undo(g_Objects));

@@ -230,17 +230,20 @@ static int RunStudioMcp() {
         reply(id, StudioMcpCall(
                       params.at("name").get<std::string>(),
                       params.value("arguments", nlohmann::json::object())));
-      else if (method == "resources/list")
-        reply(id, {{"resources", nlohmann::json::array(
-                                     {{{"uri", "lunoryx://scene"},
-                                       {"name", "Scene"},
-                                       {"mimeType", "application/json"}}})}});
-      else if (method == "resources/read") {
-        if (params.at("uri") != "lunoryx://scene")
+      else if (method == "resources/list") {
+        auto resources=nlohmann::json::array();
+        resources.push_back({{"uri", "amiryx://scene"}, {"name", "Scene"},
+                             {"mimeType", "application/json"}});
+        resources.push_back({{"uri", "lunoryx://scene"}, {"name", "Scene (legacy URI)"},
+                             {"mimeType", "application/json"}});
+        reply(id, {{"resources", std::move(resources)}});
+      } else if (method == "resources/read") {
+        const auto uri=params.at("uri").get<std::string>();
+        if (uri != "amiryx://scene" && uri != "lunoryx://scene")
           reply(id, nullptr, -32602, "Unknown resource");
         else
           reply(id, {{"contents", nlohmann::json::array(
-                                      {{{"uri", "lunoryx://scene"},
+                                      {{{"uri", uri},
                                         {"mimeType", "application/json"},
                                         {"text", StudioMcpScene().dump(-1,' ',false,nlohmann::json::error_handler_t::replace)}}})}});
       } else

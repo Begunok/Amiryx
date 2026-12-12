@@ -36,7 +36,7 @@ static void RenderCodeEditor(size_t slot) {
     ImGui::SameLine();
     auto cursor = editor->GetCursorPosition();
     ImGui::TextDisabled("%s | %d:%d | UTF-8 | Tab indent | Ctrl+S save",
-                       doc.Language ? "C#" : "Luaryx / Lua 5.4", cursor.mLine+1, cursor.mColumn+1);
+                       doc.Language ? "C#" : "Amiryx Scripting / Lua 5.4", cursor.mLine+1, cursor.mColumn+1);
     if (g_CodeFont) ImGui::PushFont(g_CodeFont);
     editor->Render("Source", ImVec2(-1,-1), true);
     if (g_CodeFont) ImGui::PopFont();
