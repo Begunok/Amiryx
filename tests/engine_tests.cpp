@@ -283,6 +283,33 @@ int main() {
         std::remove(path);
         std::cout << "PASS: queued face inset, undo, redo and project reopen\n";
     }
+    for (int mode=0; mode<3; ++mode) {
+        InitializeStudio();
+        g_Objects = {GameObject("Move")};
+        g_Objects[0].Selected = true;
+        g_SelectedObjectIndex = 0;
+        g_Modeling = ModelingState();
+        g_Modeling.Edit = true;
+        g_Modeling.Mode = mode;
+        g_Modeling.Edges = {{0,1}};
+        g_Modeling.Selected = {0};
+        StudioMesh surface;
+        surface.Positions={0,0,0, 1,0,0, 2,0,0, 0,1,0, 1,1,0, 2,1,0};
+        surface.Faces={{0,1,4,3},{1,2,5,4}};
+        Model::SetEditable(g_Objects[0],surface);
+        g_ObjectHistory.Clear();
+        QueueMoveElements({0,0,1}, Model::MoveFalloff::Linear, 2.f);
+        assert(g_ModelBusy);
+        g_ModelJob.wait();PollModelJob();
+        const auto moved = Model::Editable(g_Objects[0]).Positions;
+        assert(moved[2]==1 && moved[5]==(mode==0?.5f:1.f));
+        assert(moved[8]==(mode==0?0.f:.5f) && moved[11]==(mode==2?1.f:.5f));
+        assert(g_ObjectHistory.Undo(g_Objects));
+        assert(Model::Editable(g_Objects[0]).Positions==surface.Positions);
+        assert(!g_ObjectHistory.Undo(g_Objects));
+        assert(g_ObjectHistory.Redo(g_Objects) && Model::Editable(g_Objects[0]).Positions==moved);
+        std::cout << "PASS: proportional move, single undo/redo, mode " << mode << '\n';
+    }
     {
         const char* path = "tests/vertex-colors-roundtrip.lunoryx";
         InitializeStudio();

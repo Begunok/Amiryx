@@ -125,6 +125,21 @@ static void QueueFillSelectedVertexColors(const std::array<float, 3> &rgb) {
     Model::SetEditable(o, std::move(mesh));
   });
 }
+static void QueueMoveElements(const std::array<float, 3> &delta,
+                              Model::MoveFalloff mode, float radius) {
+  if (!g_Modeling.Edit || g_ModelBusy || g_PhysicsRunning ||
+      g_AnimationPreview || g_SelectedObjectIndex < 0 ||
+      size_t(g_SelectedObjectIndex) >= g_Objects.size()) return;
+  const auto &object = g_Objects[size_t(g_SelectedObjectIndex)];
+  if (!object.GeometryNodes.empty()) return;
+  const auto vertices = SelectedModelVertices(Model::Editable(object));
+  if (vertices.empty()) return;
+  QueueSelectedMesh([vertices, delta, mode, radius](GameObject &o) {
+    auto mesh = Model::Editable(o);
+    Model::MoveElements(mesh, vertices, delta, mode, radius);
+    Model::SetEditable(o, std::move(mesh));
+  });
+}
 static void ToggleModelEdit() {
   if(g_ModelBusy||g_PhysicsRunning||g_AnimationPreview)return;
   if(g_Modeling.Edit){g_Modeling.Edit=false;g_Modeling.Selected.clear();g_Selection.Dragging=false;return;}
@@ -214,19 +229,19 @@ static void RenderModelTools() {
         ImGui::SetTooltip("Apply a color multiplier to the selected vertices, edge endpoints, or face corners.");
       static float offset[3] = {0, .1f, 0}, extrude = .25f, inset = .1f, weld = .001f;
       ImGui::DragFloat3("Element offset", offset, .01f);
-      if (ImGui::Button("Move elements")) {
-        auto m = Model::Editable(g_Objects[size_t(g_SelectedObjectIndex)]);
-        auto vertices = SelectedModelVertices(m);
-        std::array<float, 3> delta = {{offset[0], offset[1], offset[2]}};
-        QueueSelectedMesh([vertices, delta](GameObject &o) {
-          auto data = Model::Editable(o);
-          for (auto v : vertices)
-            if (v < data.Positions.size() / 3)
-              for (int k = 0; k < 3; ++k)
-                data.Positions[v * 3 + k] += delta[k];
-          Model::SetEditable(o, std::move(data));
-        });
+      static int falloff = 0;
+      static float radius = 1.f;
+      ImGui::Combo("Proportional move", &falloff, "Off\0Linear\0Smooth\0");
+      if (falloff) {
+        ImGui::DragFloat("Radius (local)", &radius, .01f, .0001f, 10000.f,
+                         "%.4f", ImGuiSliderFlags_AlwaysClamp);
+        if (ImGui::IsItemHovered())
+          ImGui::SetTooltip("Distance to the nearest selected vertex, including disconnected parts.");
       }
+      ImGui::BeginDisabled(g_Modeling.Selected.empty() || g_AnimationPreview);
+      if (ImGui::Button("Move elements"))
+        QueueMoveElements({offset[0], offset[1], offset[2]}, Model::MoveFalloff(falloff), radius);
+      ImGui::EndDisabled();
       ImGui::DragFloat("Extrude distance", &extrude, .01f, -100, 100);
       auto selected = g_Modeling.Selected;
       ImGui::BeginDisabled(g_Modeling.Mode != 2);
