@@ -201,6 +201,40 @@ static void TestProportionalMove() {
     }
     std::cout << "PASS: proportional move weights, exact default, atomic limits\n";
 }
+static void TestVertexStamp() {
+    StudioMesh original;
+    original.Positions={0,0,0, .5f,0,0, 1,0,0, 0,.25f,0, 2,0,0};
+    original.Faces={{0,1,3},{1,2,3}};
+    original.Seams={Model::Edge(0,1)};
+    original.UV.assign(10,.25f);
+    Model::Triangulate(original);
+    auto m=original;
+    Model::StampVertexColors(m,{0,1,2,4},0,{0,.5f,1},1.f,.5f);
+    assert(m.Colors[0]==.5f && m.Colors[1]==.75f && m.Colors[2]==1.f);
+    assert(m.Colors[3]==.75f && m.Colors[4]==.875f && m.Colors[5]==1.f);
+    for(size_t i=6;i<m.Colors.size();++i) assert(m.Colors[i]==1.f);
+    Model::StampVertexColors(m,{0,1},0,{0,0,0},1.f,.5f);
+    assert(m.Colors[0]==.25f && m.Colors[3]==.5625f);
+    assert(m.Positions==original.Positions && m.Indices==original.Indices &&
+           m.Faces==original.Faces && m.Seams==original.Seams &&
+           m.Normals==original.Normals && m.UV==original.UV);
+    const auto nan=std::numeric_limits<float>::quiet_NaN();
+    for (int kind=0;kind<11;++kind) {
+        auto bad=original;
+        bool rejected=false;
+        try {
+            std::set<uint32_t> mask={0,1};
+            if(kind==0) mask.clear();
+            if(kind==1) mask.insert(5);
+            Model::StampVertexColors(bad,mask,kind==2?3:0,
+                {0,kind==3?nan:kind==4?1.1f:1.f,0},
+                kind==5?nan:kind==6?0.f:kind==7?10001.f:1.f,
+                kind==8?0.f:kind==9?1.1f:kind==10?nan:.5f);
+        } catch(const std::runtime_error&) { rejected=true; }
+        assert(rejected && bad.Colors.empty() && bad.Positions==original.Positions);
+    }
+    std::cout << "PASS: masked linear vertex stamp, repeat blend, bounds and atomic rejection\n";
+}
 static void TestSelectedVertexColor() {
     StudioMesh m;
     m.Positions={0,0,0, 1,0,0, 0,1,0};
@@ -228,6 +262,7 @@ int main(){
     TestSnap();
     TestProportionalMove();
     TestSelectedVertexColor();
+    TestVertexStamp();
     GameObject cube("Cube");auto mesh=Model::FromObject(cube);Model::Polygonize(mesh);assert(mesh.Faces.size()==6);Model::ToObject(cube,mesh);assert(std::abs(Volume(cube)-1)<1e-6);
     auto original=cube;StudioModifier array;array.Type=StudioModifier::Array;array.Offset[0]=2;Model::AddModifier(cube,array);assert(cube.Faces.size()==12&&cube.BaseMesh.Faces.size()==6);Model::ApplyModifiers(cube);assert(cube.Modifiers.empty());
     GameObject other("Other");other.Position[0]=.5f;auto u=Model::Boolean(original,other,0),d=Model::Boolean(original,other,1),i=Model::Boolean(original,other,2);assert(std::abs(Volume(u)-1.5)<1e-5&&std::abs(Volume(d)-.5)<1e-5&&std::abs(Volume(i)-.5)<1e-5);
