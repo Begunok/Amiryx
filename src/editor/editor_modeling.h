@@ -85,13 +85,15 @@ QueueSelectedMesh(const std::function<void(GameObject &)> &operation) {
     throw std::runtime_error("Selected object no longer exists");
   });
 }
-static void QueueInsetSelectedFaces(float width) {
-  if (!g_Modeling.Edit || g_Modeling.Mode != 2 || g_Modeling.Selected.empty())
+static void QueueInsetSelectedFaces(float width, bool region = false) {
+  if (!g_Modeling.Edit || g_Modeling.Mode != 2 || g_Modeling.Selected.empty() ||
+      g_AnimationPreview || g_PhysicsRunning || g_ModelBusy)
     return;
   const auto selected = g_Modeling.Selected;
-  QueueSelectedMesh([selected, width](GameObject &object) {
+  QueueSelectedMesh([selected, width, region](GameObject &object) {
     auto mesh = Model::Editable(object);
-    Model::InsetIndividual(mesh, selected, width);
+    if (region) Model::InsetRegion(mesh, selected, width);
+    else Model::InsetIndividual(mesh, selected, width);
     Model::SetEditable(object, std::move(mesh));
   });
 }
@@ -268,14 +270,16 @@ static void RenderModelTools() {
           Model::SetEditable(o, std::move(m));
         });
       ImGui::DragFloat("Inset distance", &inset, .01f, .0001f, 100, "%.4f");
-      ImGui::BeginDisabled(selected.empty());
+      ImGui::BeginDisabled(selected.empty() || g_AnimationPreview);
       if (ImGui::Button("Inset individual faces"))
         QueueInsetSelectedFaces(inset);
+      if (ImGui::Button("Inset connected region"))
+        QueueInsetSelectedFaces(inset, true);
       ImGui::EndDisabled();
       ImGui::SameLine();
       ImGui::TextDisabled("(?)");
       if (ImGui::IsItemHovered())
-        ImGui::SetTooltip("Create an equal-width border inside each selected convex, planar face.");
+        ImGui::SetTooltip("Individual: border each face. Region: one border around a connected convex planar selection.");
       ImGui::EndDisabled();
       if (ImGui::Button("Delete elements")) {
         int mode = g_Modeling.Mode;
