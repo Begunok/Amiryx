@@ -30,10 +30,15 @@ static void TestSkySteps([[maybe_unused]] const TestPackageKey& fixture) {
   // Manifest-only checks do not execute the opaque prefix.
   bool launch = false;
   std::string runtime = (dir / "runtime.bin").u8string();
-#ifdef __linux__
+#if defined(__linux__) || defined(_WIN32)
   launch = TestEnvironment("LUNORYX_SKY_STEPS_RENDER") != nullptr;
-  if (launch)
+  if (launch) {
+#ifdef _WIN32
+    runtime = fs::absolute("engine-testing.exe").u8string();
+#else
     runtime = fs::absolute("engine-testing").string();
+#endif
+  }
 #endif
   if (!launch) WriteAssetFile(runtime, "template", 8);
   const auto logStart = g_ConsoleOutput.size();
@@ -57,7 +62,7 @@ static void TestSkySteps([[maybe_unused]] const TestPackageKey& fixture) {
     ConfinedAssetPolicies().clear();
     AssetRootAnchors().clear();
   }
-#ifdef __linux__
+#if defined(__linux__) || defined(_WIN32)
   if (launch) {
     fs::remove_all(project);
     LaunchSkySteps(dir, output, fixture);
