@@ -12,8 +12,12 @@ int main(void){
   lnx_animation_sample(keys,2,20,&pose);assert(pose.Position[0]==10);
   assert(lnx_animation_time(2,2,1)==0&&lnx_animation_time(-.5,2,1)==1.5&&lnx_animation_time(8,2,0)==2);
   const double quarter[LNX_EASE_COUNT]={.25,.15625,0,.0625,.4375,.125,.015625,.578125,.0625,.14644660940672624};
+  /* Guard the second branch of piecewise curves and the persisted legacy IDs. */
+  _Static_assert(LNX_EASE_LINEAR==0&&LNX_EASE_SMOOTH==1&&LNX_EASE_STEP==2,"legacy easing IDs");
+  const double three_quarters[LNX_EASE_COUNT]={.75,.84375,0,.5625,.9375,.875,.421875,.984375,.9375,.85355339059327376};
   for(int curve=0;curve<LNX_EASE_COUNT;++curve){
     assert(fabs(lnx_animation_ease(curve,.25)-quarter[curve])<1e-12);
+    assert(fabs(lnx_animation_ease(curve,.75)-three_quarters[curve])<1e-12);
     assert(lnx_animation_ease(curve,-1)==0&&lnx_animation_ease(curve,2)==1);
     assert(lnx_animation_ease(curve,0)==0&&lnx_animation_ease(curve,1)==1);
     assert(lnx_animation_ease(curve,NAN)==0&&lnx_animation_ease(curve,INFINITY)==0);

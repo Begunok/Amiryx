@@ -41,9 +41,9 @@ static void SelectObject(int index,bool toggle=false) {
 static void NewScript(int language=0,bool module=false) {
     for(size_t i=0;i<g_Studio.Scripts.size();++i)if(!g_Studio.Scripts[i].Allocated) {
         auto& script=g_Studio.Scripts[i];script.Open=true;script.Allocated=true;script.Code[0]='\0';script.Module=module;script.Language=language;
-        std::snprintf(script.Name,sizeof(script.Name),"%s%d.%s",module?"Module":"Script",int(i)+1,language?"cs":"luaryx");
-        if(language)std::snprintf(script.Code,sizeof(script.Code),"using Luaryx;\n\npublic %sclass %s%d%s\n{\n%s}\n",module?"static ":"sealed ",module?"Module":"Script",int(i)+1,module?"":" : Script",module?"    public static float Speed = 2f;\n":"    public override void OnStart()\n    {\n        Scene.Log(\"C# connected to Luaryx\");\n    }\n\n    public override void OnUpdate(float dt)\n    {\n        // Scene.Get(id) keeps a stable handle after other objects are removed.\n    }\n");
-        else std::snprintf(script.Code,sizeof(script.Code),"%s",module?"local Module = {}\n\nfunction Module.greet()\n    return \"Hello from a Luaryx module\"\nend\n\nreturn Module\n":"-- Luaryx: shared scene API, stable handles and project modules.\nlocal actor = luaryx.create(\"Luaryx Cube\", \"cube\")\nactor:position(0, 1, 0)\n\nfunction on_update(dt)\n    -- actor remains valid when other objects are removed.\nend\n");
+        std::snprintf(script.Name,sizeof(script.Name),"%s%d.%s",module?"Module":"Script",int(i)+1,language?"cs":"amiryx");
+        if(language)std::snprintf(script.Code,sizeof(script.Code),"using Luaryx;\n\npublic %sclass %s%d%s\n{\n%s}\n",module?"static ":"sealed ",module?"Module":"Script",int(i)+1,module?"":" : Script",module?"    public static float Speed = 2f;\n":"    public override void OnStart()\n    {\n        Scene.Log(\"C# connected to Amiryx Scripting\");\n    }\n\n    public override void OnUpdate(float dt)\n    {\n        // Scene.Get(id) keeps a stable handle after other objects are removed.\n    }\n");
+        else std::snprintf(script.Code,sizeof(script.Code),"%s",module?"local Module = {}\n\nfunction Module.greet()\n    return \"Hello from an Amiryx module\"\nend\n\nreturn Module\n":"-- Amiryx Scripting: shared scene API, stable handles and project modules.\nlocal actor = amiryx.create(\"Amiryx Cube\", \"cube\")\nactor:position(0, 1, 0)\n\nfunction on_update(dt)\n    -- actor remains valid when other objects are removed.\nend\n");
         g_TextHistories[i]=TextEditHistory();g_TextHistories[i].Capture(script.Code);
         g_Studio.ActiveScript=int(i);g_Studio.RequestDocument=int(i);g_ObjectHistory.Capture(g_Objects);if(!g_ProjectDirectory.empty())SyncProjectFiles();return;
     }
@@ -267,7 +267,7 @@ static void RenderExplorer() {
                 ImGui::PushID(int(i));if(ImGui::Selectable(g_Studio.Scripts[i].Name,g_Studio.ActiveScript==int(i)&&!g_Studio.SceneActive)){g_Studio.Scripts[i].Open=true;g_Studio.RequestDocument=int(i);}ImGui::PopID();
             }
             if(ImGui::Button("Create..."))ImGui::OpenPopup("Create project script");
-            if(ImGui::BeginPopup("Create project script")){if(ImGui::MenuItem("Luaryx script"))NewScript(0,false);if(ImGui::MenuItem("Luaryx module"))NewScript(0,true);if(ImGui::MenuItem("C# script"))NewScript(1,false);if(ImGui::MenuItem("C# module"))NewScript(1,true);ImGui::EndPopup();}
+            if(ImGui::BeginPopup("Create project script")){if(ImGui::MenuItem("Amiryx script"))NewScript(0,false);if(ImGui::MenuItem("Amiryx module"))NewScript(0,true);if(ImGui::MenuItem("C# script"))NewScript(1,false);if(ImGui::MenuItem("C# module"))NewScript(1,true);ImGui::EndPopup();}
             ImGui::TextDisabled("%s",g_ProjectDirectory.empty()?"Open a project folder to keep script files on disk.":"Scripts are stored in the project scripts/ folder.");
             ImGui::TreePop();
         }

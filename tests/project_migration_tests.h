@@ -3,7 +3,7 @@ static void CheckProjectMigration(){
   StopSimulation();StopManagedScripts();
   auto folder=ProjectFS::temp_directory_path()/ProjectFS::u8path("Lunoryx migration Проект "+std::to_string(std::random_device{}()));
   assert(CreateProjectFolder("Migration",folder.u8string()));
-  auto manifest=g_OpenedProject,source=ConfinedAssetPath("scripts/Main.luaryx",g_ProjectDirectory);
+  auto manifest=g_OpenedProject,source=ConfinedAssetPath("scripts/Main.amiryx",g_ProjectDirectory);
   auto root=nlohmann::json::parse(ReadAssetFile(manifest));assert(root["schema"]==4&&root["format_version"]==4);
   root["schema"]=3;root["format_version"]=3;root["scripts"][0]["code"]="-- stale embedded source";
   auto original=root.dump(2);WriteAssetFileAtomic(manifest,original.data(),original.size());

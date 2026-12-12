@@ -1324,7 +1324,7 @@
     {
       "id": "P1-SAVE-01",
       "phase": "P1",
-      "status": "open",
+      "status": "partial",
       "title": {
         "ru": "Слоты и версионирование игровых сохранений",
         "en": "Versioned game-save slots"
@@ -1341,7 +1341,8 @@
         "ru": "Traversal/NUL/symlink/reparse, interrupted writes, old/new version, malformed state, слот после relocation; Lua/C# parity.",
         "en": "Traversal/NUL/symlink/reparse, interrupted writes, old/new versions, malformed state, relocated game; Lua/C# parity."
       },
-      "origin_ids": []
+      "origin_ids": [],
+      "evidence": {"tests": ["tests/game_saves_tests.cpp"], "validation": "docs/validation/amiryx-1.4.0-wave1.md"}
     },
     {
       "id": "P1-INPUT-01",
@@ -1368,7 +1369,7 @@
     {
       "id": "P1-INPUT-02",
       "phase": "P1",
-      "status": "open",
+      "status": "partial",
       "title": {
         "ru": "SDL GameController",
         "en": "SDL GameController input"
@@ -1385,7 +1386,8 @@
         "ru": "Virtual controller fixtures, hotplug/unplug, axis extremes, focus, multiple devices, keyboard coexistence.",
         "en": "Virtual-controller fixtures, hotplug/unplug, axis extremes, focus, multiple devices/keyboard coexistence."
       },
-      "origin_ids": []
+      "origin_ids": [],
+      "evidence": {"tests": ["tests/controller_input_tests.cpp"], "validation": "docs/validation/amiryx-1.4.0-wave1.md"}
     },
     {
       "id": "P1-INPUT-03",
@@ -1528,8 +1530,8 @@
       "phase": "P2",
       "status": "partial",
       "title": {
-        "ru": "Luaryx input/timers/tweens/raycast/save API",
-        "en": "Luaryx input/timer/tween/raycast/save APIs"
+        "ru": "Amiryx Scripting: input/timers/tweens/raycast/save API",
+        "en": "Amiryx Scripting input/timer/tween/raycast/save APIs"
       },
       "source": [
         "src/scripting/luaryx_runtime.h",
@@ -1544,7 +1546,8 @@
         "ru": "Pause/step/restart, canceled callback, cap/recursion, destroyed entity, Lua/C# parity и sandbox enforcement.",
         "en": "Pause/step/restart, canceled callbacks, caps/recursion, destroyed entities, Lua/C# parity/sandbox enforcement."
       },
-      "origin_ids": []
+      "origin_ids": [],
+      "evidence": {"tests": ["tests/v13_regressions.h", "tests/project_migration_tests.h"], "validation": "docs/validation/amiryx-1.4.0-wave1.md"}
     },
     {
       "id": "P2-SCRIPT-03",
@@ -1703,7 +1706,8 @@
         "ru": "Каждый template открывается/сохраняется, script compile, packaged gameplay, нет missing/network assets.",
         "en": "Every template opens/saves/compiles/packages successfully, no missing/network assets."
       },
-      "origin_ids": []
+      "origin_ids": [],
+      "evidence": {"tests": ["tests/sky_steps_tests.h", "tools/test_game_package.py"], "validation": "docs/validation/amiryx-1.4.0-wave1.md"}
     },
     {
       "id": "P2-NODES-01",

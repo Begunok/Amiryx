@@ -24,12 +24,22 @@ static bool SyncProjectFiles(){
     return true;
   }catch(const std::exception& error){AppendConsole(std::string("Project files: ")+error.what()+"\n");return false;}
 }
-static bool CreateProjectFolder(const std::string& name,const std::string& folder){
+#include "src/examples/sky_steps.h"
+static bool CreateProjectFolder(const std::string& name,const std::string& folder,bool skySteps){
   try{if(name.empty()||name.size()>128||name.find('\0')!=std::string::npos)throw std::runtime_error("Choose a project name");CheckLocalAssetPath(folder);auto root=AbsoluteAssetPath(folder);ProjectFS::create_directories(ProjectNativePath(root));root=CanonicalAssetPath(root);auto manifest=ConfinedAssetPath("project.lunoryx",root);if(AssetExists(manifest))throw std::runtime_error("This folder already contains a project; open it instead");
+    if(skySteps && !ProjectFS::is_empty(ProjectNativePath(root)))
+      throw std::runtime_error("Sky Steps requires an empty project folder");
     if(g_PhysicsRunning)StopSimulation();
-    StopManagedScripts();UnloadAllStudioSounds();ClearStudioTextures();g_Objects.clear();g_Sounds.clear();g_Game=StudioGameSettings();for(auto& doc:g_Studio.Scripts)doc=ScriptDocument();auto& main=g_Studio.Scripts[0];main.Allocated=main.Open=true;std::snprintf(main.Name,sizeof(main.Name),"Main.luaryx");std::snprintf(main.Code,sizeof(main.Code),"-- Luaryx project entry\nfunction on_update(dt)\nend\n");
+    if(skySteps)StopAnimationPreview();
+    StopManagedScripts();UnloadAllStudioSounds();ClearStudioTextures();g_Objects.clear();g_Sounds.clear();g_Game=StudioGameSettings();for(auto& doc:g_Studio.Scripts)doc=ScriptDocument();auto& main=g_Studio.Scripts[0];main.Allocated=main.Open=true;std::snprintf(main.Name,sizeof(main.Name),"Main.amiryx");std::snprintf(main.Code,sizeof(main.Code),"-- Amiryx Scripting project entry\nfunction on_update(dt)\nend\n");
     // Format source strings contain real newlines on disk.
     std::string source=main.Code;for(size_t at=0;(at=source.find("\\n",at))!=std::string::npos;)source.replace(at,2,"\n");std::snprintf(main.Code,sizeof(main.Code),"%s",source.c_str());
+    if(skySteps){
+      PopulateSkySteps(main);
+      g_Modeling.Edit=false;
+      g_ShowUV=false;
+      std::snprintf(g_ProjectPath,sizeof(g_ProjectPath),"%s",manifest.c_str());
+    }
     g_ProjectDirectory=root;ScriptAssetRoot()=root;g_ProjectName=name;g_OpenedProject=manifest;g_CSharpTrusted=true;g_ShowProjectPicker=false;g_Studio.ActiveScript=0;g_Studio.RequestDocument=-2;g_ObjectHistory.Clear();InitLuaState();if(!SaveStudioProject(manifest))throw std::runtime_error("Cannot save new project");g_ObjectHistory.Capture(g_Objects);RememberProject();return true;
   }catch(const std::exception& error){AppendConsole(std::string("Create project: ")+error.what()+"\n");return false;}
 }
@@ -44,6 +54,12 @@ static void RenderProjectLauncher(){
   ImGui::SetCursorPos(ImVec2(std::max(24.f,(viewport->WorkSize.x-760)*.5f),std::max(24.f,(viewport->WorkSize.y-510)*.5f)));ImGui::BeginChild("Project home",ImVec2(760,510),ImGuiChildFlags_Borders);if(g_LogoTexture){ImGui::Image(ImTextureID(g_LogoTexture),ImVec2(56,56));ImGui::SameLine();}ImGui::TextUnformatted(LUNORYX_NAME " Studio\nProjects / Проекты");ImGui::SeparatorText("Create a project / Создать проект");
   static char name[129]="My Project",folder[2048]="";ImGui::InputText("Name / Имя",name,sizeof(name));ImGui::InputText("Folder / Папка",folder,sizeof(folder));ImGui::SameLine();if(ImGui::Button("Browse...")){auto chosen=ChooseProjectDirectory();if(!chosen.empty())std::snprintf(folder,sizeof(folder),"%s",chosen.c_str());}
   if(ImGui::Button("Create project")){if(folder[0])CreateProjectFolder(name,folder);else AppendConsole("Choose the project folder first.\n");}ImGui::SameLine();if(ImGui::Button("Open folder")){auto chosen=folder[0]?std::string(folder):ChooseProjectDirectory();if(!chosen.empty())OpenProjectFolder(chosen);}
+  if(ImGui::Button("Sky Steps / Создать платформер")){
+    if(folder[0])CreateProjectFolder(name,folder,true);
+    else AppendConsole("Choose an empty project folder first. / Выберите пустую папку.\n");
+  }
+  ImGui::SameLine();
+  ImGui::TextDisabled("Offline | WASD + Space | R: restart / заново");
   ImGui::SeparatorText("Recent projects / Недавние");
   static char query[256]{};
   ImGui::InputTextWithHint("##recent-filter","Filter by path / Поиск по пути",query,sizeof(query));
@@ -60,7 +76,7 @@ static void RenderProjectLauncher(){
     }
   }
   if(!matched && query[0])ImGui::TextDisabled("No matches / Ничего не найдено");
-  ImGui::Separator();ImGui::TextWrapped("A project folder stores its scene, scripts, assets and recovery snapshots together.\nLua/Luaryx and C# share scene entities, properties and messages.");ImGui::TextWrapped("%s",g_ConsoleOutput.substr(g_ConsoleOutput.size()>900?g_ConsoleOutput.size()-900:0).c_str());if(ImGui::Button("Exit"))g_ExitRequested=true;ImGui::EndChild();ImGui::End();
+  ImGui::Separator();ImGui::TextWrapped("A project folder stores its scene, scripts, assets and recovery snapshots together.\nAmiryx Scripting (Lua) and C# share scene entities, properties and messages.");ImGui::TextWrapped("%s",g_ConsoleOutput.substr(g_ConsoleOutput.size()>900?g_ConsoleOutput.size()-900:0).c_str());if(ImGui::Button("Exit"))g_ExitRequested=true;ImGui::EndChild();ImGui::End();
 }
 #include "src/io/sha256.h"
 static void PackManagedRuntime(std::map<std::string,std::vector<unsigned char>>& assets,nlohmann::json& project,size_t& bytes){

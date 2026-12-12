@@ -8,7 +8,8 @@ BREW_PREFIX := $(shell brew --prefix)
 LUA_PREFIX := $(shell brew --prefix lua@5.4)
 SDL_PREFIX := $(shell brew --prefix sdl2)
 CXXFLAGS = -Wall -Wextra -Werror -Wno-deprecated-declarations -O2 -std=c++17 -MMD -MP -I$(LUA_PREFIX)/include/lua -I$(SDL_PREFIX)/include/SDL2 -I./third_party/imgui -I./third_party/imgui/backends -isystem ./third_party/include -isystem ./third_party/include/nlohmann -fstack-protector-strong $(EXTRA_CXXFLAGS)
-GRAPHICS_LIBS = -L$(SDL_PREFIX)/lib -lSDL2 -framework OpenGL
+SDL_LIBS = -L$(SDL_PREFIX)/lib -lSDL2
+GRAPHICS_LIBS = $(SDL_LIBS) -framework OpenGL
 LDFLAGS = $(RUST_LIB) build/deps/manifold-linux/src/libmanifold.a -L$(LUA_PREFIX)/lib -llua $(GRAPHICS_LIBS) -framework Cocoa -framework CoreAudio -framework AudioToolbox -framework AudioUnit -lpthread $(EXTRA_LDFLAGS)
 OBJS += src/platform/native_dialog.o
 engine engine-testing tests/engine_tests: src/platform/native_dialog.o

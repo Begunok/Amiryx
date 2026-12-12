@@ -1,4 +1,5 @@
 #include <SDL.h>
+#include "platform/controller_input.h"
 #include <SDL_opengl.h>
 extern "C" {
 #include <lua.h>
@@ -1137,6 +1138,7 @@ int main(int argc, char* argv[]) {
     bool historyPending=false,shownDirty=ProjectDirty(),cameraWasPlaying=false;
     float editCameraDistance=0,editCameraPitch=0,editCameraYaw=0,editCameraTarget[3]={};
 
+    AmiryxInput::Controllers pads(window);
     while (!done) {
         Uint32 currentTicks = SDL_GetTicks();
         if (timeout_ms > 0 && (uint64_t)(currentTicks - start_time) >= timeout_ms) {
@@ -1158,6 +1160,7 @@ int main(int argc, char* argv[]) {
 
         SDL_Event event;
         while (SDL_PollEvent(&event)) {
+            pads.handle(event);
             if(event.type==SDL_KEYDOWN||event.type==SDL_TEXTINPUT||event.type==SDL_MOUSEBUTTONUP||event.type==SDL_MOUSEBUTTONDOWN||event.type==SDL_MOUSEMOTION||event.type==SDL_DROPFILE)historyPending=true;
             ImGui_ImplSDL2_ProcessEvent(&event);
             if (event.type == SDL_QUIT)
@@ -1221,12 +1224,11 @@ int main(int argc, char* argv[]) {
         if(runtimeDt>0){UpdateLuaScript(runtimeDt);if(g_PhysicsRunning)AdvanceAnimations(runtimeDt);}
         if(g_PhysicsRunning&&runtimeDt>0) {
             if((g_PlayerMode||g_Studio.SceneActive)&&!io.WantTextInput) {
-                const Uint8* keys=SDL_GetKeyboardState(nullptr);
+                const auto movement=pads.gameplay(SDL_GetKeyboardState(nullptr));
                 for(auto& object:g_Objects)if(object.Character&&object.Dynamic) {
-                    float x=float(keys[SDL_SCANCODE_D])-float(keys[SDL_SCANCODE_A]);
-                    float z=float(keys[SDL_SCANCODE_S])-float(keys[SDL_SCANCODE_W]);
-                    bool jump=keys[SDL_SCANCODE_SPACE]!=0;gameSmoke.Input(object,x,z,jump);
-                    float length=std::sqrt(x*x+z*z);if(length>0){x/=length;z/=length;}
+                    float x=movement.x,z=movement.z;
+                    bool jump=movement.jump;gameSmoke.Input(object,x,z,jump);
+                    float length=std::sqrt(x*x+z*z);if(length>1){x/=length;z/=length;}
                     float angle=-cameraAngleY*PI/180,c=std::cos(angle),sn=std::sin(angle);
                     object.Velocity[0]=(x*c+z*sn)*object.MoveSpeed;object.Velocity[2]=(-x*sn+z*c)*object.MoveSpeed;
                     if(jump&&object.Grounded)object.Velocity[1]=object.JumpSpeed;
@@ -1481,6 +1483,7 @@ int main(int argc, char* argv[]) {
     ImGui_ImplSDL2_Shutdown();
     ImGui::DestroyContext();
 
+    pads.close();
     SDL_GL_DeleteContext(gl_context);
     SDL_DestroyWindow(window);
     SDL_Quit();

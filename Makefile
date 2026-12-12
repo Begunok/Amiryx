@@ -6,7 +6,8 @@ RUST_LIB = build/rust-linux/release/liblunoryx_kernels.a
 RUST_BENCH_LIB = build/rust-bench/release/liblunoryx_kernels.a
 RUST_SOURCES = $(wildcard extensions/rust-kernels/src/*.rs) extensions/rust-kernels/Cargo.toml extensions/rust-kernels/Cargo.lock rust-toolchain.toml
 CARGO ?= cargo
-LDFLAGS = $(RUST_LIB) build/deps/manifold-linux/src/libmanifold.a -llua5.4 -lSDL2 -lGL -lm -ldl -lpthread
+SDL_LIBS = -lSDL2
+LDFLAGS = $(RUST_LIB) build/deps/manifold-linux/src/libmanifold.a -llua5.4 $(SDL_LIBS) -lGL -lm -ldl -lpthread
 
 CXXFLAGS += -fstack-protector-strong -D_FORTIFY_SOURCE=2 -fPIE $(EXTRA_CXXFLAGS)
 LDFLAGS += -pie -Wl,-z,relro,-z,now $(EXTRA_LDFLAGS)
@@ -35,18 +36,26 @@ engine: $(OBJS) $(RUST_LIB)
 -include $(DEPS)
 
 clean:
-	rm -f tests/hmac_tests tests/hmac_tests.d tests/asset_io_tests tests/asset_io_tests.d
+	rm -f tests/hmac_tests tests/hmac_tests.d tests/asset_io_tests tests/asset_io_tests.d tests/controller_input_tests tests/controller_input_tests.d tests/game_saves_tests
 	rm -f engine engine-testing build/main-testing.o build/audio-testing.o $(OBJS) $(DEPS) tests/core_tests tests/engine_tests tests/rust_kernel_tests tests/physics_differential tests/viewport_postprocess_tests tests/render_parity_tests tests/scene_shadow_tests tests/modeling_tests tests/animation_tests tests/studio_audio_tests
 
 
 .PHONY: all clean test test-integration test-rust test-kernels benchmark
 
-test: tests/core_tests tests/modeling_tests tests/animation_tests tests/hmac_tests tests/asset_io_tests
+test: tests/core_tests tests/modeling_tests tests/animation_tests tests/hmac_tests tests/asset_io_tests tests/game_saves_tests tests/controller_input_tests
 	./tests/hmac_tests
 	./tests/animation_tests
 	./tests/core_tests
 	./tests/modeling_tests
 	./tests/asset_io_tests
+	./tests/game_saves_tests
+	SDL_VIDEODRIVER=dummy ./tests/controller_input_tests
+
+tests/controller_input_tests: tests/controller_input_tests.cpp src/platform/controller_input.h
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $< $(SDL_LIBS) $(EXTRA_LDFLAGS) -o $@
+
+tests/game_saves_tests: tests/game_saves_tests.cpp src/runtime/game_saves.h src/io/asset_io.h src/io/secure_asset_io.h src/io/sha256.h
+	$(CXX) $(CPPFLAGS) -std=c++17 -Wall -Wextra -Werror -O2 $(EXTRA_CXXFLAGS) $< $(EXTRA_LDFLAGS) -o $@
 
 tests/asset_io_tests: tests/asset_io_tests.cpp src/io/asset_io.h src/io/secure_asset_io.h
 	$(CXX) $(CPPFLAGS) -std=c++17 -Wall -Wextra -Werror -O2 $(EXTRA_CXXFLAGS) $< $(EXTRA_LDFLAGS) -o $@

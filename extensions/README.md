@@ -1,4 +1,4 @@
-# Extensions to the existing v0.2 Studio
+# Amiryx Studio extensions
 
 - ImGuizmo: CedricGuillemet/ImGuizmo, commit 105e4fde45e4e74aae8973d98750820ef7aca7e2.
   Only ImGuizmo.cpp/h are vendored. They draw/manipulate transforms through the
@@ -9,4 +9,16 @@
 
 Licenses are under docs/licenses and in Studio's API Docs.
 
-ImGuizmo carries a small Lunoryx patch: translation handles and hit testing extend to both signs of each axis. The original MIT license and pinned provenance are retained.
+ImGuizmo carries a small Amiryx patch: translation handles and hit testing extend to both signs of each axis. The original MIT license and pinned provenance are retained.
+
+## Native integration compatibility
+
+- The modeling adapter uses Manifold for mesh booleans. The Rust package
+  `amiryx-kernels` accelerates vertex welding. Its static library still links as
+  `lunoryx_kernels`; the C ABI (`lunoryx_*`) and `LunoryxWeldCell` layout are
+  unchanged. Use `AMIRYX_KERNEL_BENCHMARK` with Cargo's `bench` feature for
+  benchmark declarations. The previous macro remains supported.
+- For device-free audio tests, compile the C wrapper with `AMIRYX_TESTING`
+  and set `AMIRYX_AUDIO_NULL=1` when running the test. The older
+  `LUNORYX_TESTING` and `LUNORYX_AUDIO_NULL` switches still work. Release builds
+  ignore both environment variables.

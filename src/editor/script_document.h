@@ -26,7 +26,7 @@ static std::string g_ProjectDirectory,g_ProjectName;
 static bool g_ShowProjectPicker=true;
 static bool g_RequestRecovery=false;
 static bool SyncProjectFiles();
-static bool CreateProjectFolder(const std::string&,const std::string&);
+static bool CreateProjectFolder(const std::string&,const std::string&,bool skySteps=false);
 static bool OpenProjectFolder(const std::string&);
 static void RenderProjectLauncher();
 static std::string ChooseProjectDirectory();
