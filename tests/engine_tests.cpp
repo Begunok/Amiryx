@@ -242,7 +242,7 @@ int main() {
     CheckEasingIntegration();
     // Exercise the same queued operation as the panel button, through
     // history and the native project writer/reader.
-    {
+    for (bool region : {false,true}) {
         const char* path = "tests/inset-roundtrip.lunoryx";
         std::remove(path);
         InitializeStudio();
@@ -257,21 +257,42 @@ int main() {
         plane.UV = {0,0, 1,0, 1,1, 0,1};
         plane.FaceMaterials = {1};
         plane.Seams = {Model::Edge(0,1)};
+        if (region) {
+            plane.Positions = {0,0,0, 1,0,0, 2,0,0, 0,1,0, 1,1,0, 2,1,0};
+            plane.Faces = {{0,1,4,3},{1,2,5,4}};
+            plane.UV = {0,0, .5f,0, 1,0, 0,1, .5f,1, 1,1};
+            plane.FaceMaterials = {1,0};
+            plane.Seams.push_back(Model::Edge(1,4));
+            Model::FillVertexColors(plane,{1,4},{.25f,.5f,.75f});
+        }
         Model::SetEditable(object, plane);
         g_SelectedObjectIndex = 0;
         g_Modeling = ModelingState();
         g_Modeling.Edit = true;
         g_Modeling.Mode = 2;
         SelectAllViewport(false);
-        assert(g_Modeling.Selected == std::set<uint32_t>{0});
+        assert(g_Modeling.Selected == (region ? std::set<uint32_t>{0,1} : std::set<uint32_t>{0}));
         g_ObjectHistory.Clear();
-        QueueInsetSelectedFaces(.2f);
+        g_AnimationPreview = true;
+        QueueInsetSelectedFaces(.2f,region);
+        assert(!g_ModelBusy && Model::Editable(object).Faces==plane.Faces);
+        g_AnimationPreview = false;
+        QueueInsetSelectedFaces(.2f,region);
         assert(g_ModelBusy);
         g_ModelJob.wait();
         PollModelJob();
         assert(!g_ModelBusy && g_Modeling.Selected.empty());
         const auto inset = Model::Editable(g_Objects[0]);
-        assert(inset.Faces.size() == 5 && inset.FaceMaterials == std::vector<uint32_t>(5,1));
+        if (region) {
+            assert(inset.Faces.size()==8 && inset.Positions.size()==36);
+            assert(inset.Faces[0][1]==inset.Faces[1][0] && inset.Faces[0][2]==inset.Faces[1][3]);
+            assert((inset.FaceMaterials==std::vector<uint32_t>{1,0,1,0,0,0,1,1}));
+            assert(inset.Seams.size()==2 && inset.Seams[1]==Model::Edge(inset.Faces[0][1],inset.Faces[0][2]));
+            assert(inset.Colors.size()==36);
+        } else {
+            assert(inset.Faces.size() == 5 && inset.FaceMaterials == std::vector<uint32_t>(5,1));
+            assert(inset.Seams==plane.Seams);
+        }
         assert(g_ObjectHistory.Undo(g_Objects) && Model::Editable(g_Objects[0]).Faces == plane.Faces);
         assert(g_ObjectHistory.Redo(g_Objects) && Model::Editable(g_Objects[0]).Faces == inset.Faces);
         assert(SaveStudioProject(path));
@@ -279,9 +300,11 @@ int main() {
         assert(LoadStudioProject(path));
         const auto reopened = Model::Editable(g_Objects[0]);
         assert(reopened.Faces == inset.Faces && reopened.UV == inset.UV &&
-               reopened.FaceMaterials == inset.FaceMaterials && reopened.Seams == plane.Seams);
+               reopened.FaceMaterials == inset.FaceMaterials && reopened.Seams == inset.Seams &&
+               reopened.Colors == inset.Colors && reopened.Positions == inset.Positions);
         std::remove(path);
-        std::cout << "PASS: queued face inset, undo, redo and project reopen\n";
+        std::cout << "PASS: queued " << (region ? "connected region" : "individual face")
+                  << " inset, undo, redo and project reopen\n";
     }
     for (int mode=0; mode<2; ++mode) {
         InitializeStudio();
