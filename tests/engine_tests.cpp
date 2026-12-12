@@ -283,6 +283,6 @@ int main() {
         std::remove(path);
         std::cout << "PASS: queued face inset, undo, redo and project reopen\n";
     }
-    TestSkySteps();
+    TestSkySteps(packageKey);
     std::cout << "PASS: Lua bounds, stack recovery, hostile metamethods, GLB buffer round trip\n";
 }

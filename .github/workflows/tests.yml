@@ -28,7 +28,9 @@ jobs:
       - name: Publish actual self-contained C# runtime
         run: dotnet publish extensions/csharp/Luaryx.Worker.csproj -c Release -r linux-x64 --self-contained true -p:RestoreLockedMode=true -o Runtime
       - name: Build editor and integration tests
-        run: KEEP_TEST_GLB=1 LUNORYX_CSHARP_WORKER="$PWD/Runtime/Luaryx.Worker" make -j2 engine engine-testing test-integration
+        run: |
+          make -j2 engine engine-testing tests/engine_tests
+          LUNORYX_SKY_STEPS_RENDER=1 KEEP_TEST_GLB=1 LUNORYX_CSHARP_WORKER="$PWD/Runtime/Luaryx.Worker" make -j2 test-integration
       - name: Test Studio MCP and audio codecs
         run: python tools/test_mcp_capabilities.py ./engine && python tools/test_studio_mcp.py ./engine && python tools/test_audit_security.py ./engine && python tools/test_studio_audio.py
       - name: Test self-contained game and relocated resources

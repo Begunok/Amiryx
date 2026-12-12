@@ -186,7 +186,10 @@ static nlohmann::json StudioProjectJson(const std::string& path,bool forGame=fal
             root["objects"].push_back(std::move(j));
         }
         root["format_version"]=ProjectMigration::CurrentSchema;
-        if(!g_ProjectDirectory.empty())root["project"]={{"name",g_ProjectName},{"directory_format",1}};
+        // Bundles embed script source directly. Only editor folder projects
+        // should resolve scripts through external files on the next load.
+        const bool folderManifest = !forGame && !g_ProjectDirectory.empty();
+        if(folderManifest)root["project"]={{"name",g_ProjectName},{"directory_format",1}};
         root["sounds"]=nlohmann::json::array();
         if(soundList.size()>64)throw std::runtime_error("At most 64 sounds per project");
         for(const auto& sound:soundList){
@@ -195,7 +198,7 @@ static nlohmann::json StudioProjectJson(const std::string& path,bool forGame=fal
             auto bytes=forGame?std::vector<unsigned char>():sound.Data;std::string soundPath=sound.Path.empty()?"":RelativeAssetPath(sound.Path,path);if(!forGame&&!soundPath.empty()){try{ProjectAssetPath(soundPath,path);}catch(const std::exception&){bytes=ReadAssetFile(sound.Path,16*1024*1024);soundPath.clear();}}
             root["sounds"].push_back({{"data",SaveBinary(bytes)},{"name",sound.Name},{"path",soundPath},{"position",SaveVector(sound.Position)},{"volume",sound.Volume},{"pitch",sound.Pitch},{"loop",sound.Loop},{"spatial",sound.Spatial},{"autoplay",sound.Autoplay}});
         }
-        for(const auto& script:g_Studio.Scripts)if(script.Allocated){root["scripts"].push_back({{"name",script.Name},{"code",script.Code},{"open",script.Open},{"language",script.Language},{"module",script.Module}});if(!g_ProjectDirectory.empty())root["scripts"].back()["file"]=std::string("scripts/")+script.Name;}
+        for(const auto& script:g_Studio.Scripts)if(script.Allocated){root["scripts"].push_back({{"name",script.Name},{"code",script.Code},{"open",script.Open},{"language",script.Language},{"module",script.Module}});if(folderManifest)root["scripts"].back()["file"]=std::string("scripts/")+script.Name;}
 
     int startup=-1,allocated=0;for(size_t i=0;i<kScriptSlots;++i)if(g_Studio.Scripts[size_t(i)].Allocated){if(int(i)==settings.StartupScript)startup=allocated;++allocated;}
     root["game"]=SaveGameSettings(settings,path);
