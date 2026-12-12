@@ -39,7 +39,11 @@ $(BUILD_DIR)/obj/%.o: %.cpp
 	mkdir -p $(dir $@)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -c $< -o $@
 
-tests: $(BUILD_DIR)/core_tests.exe $(BUILD_DIR)/engine_tests.exe
+$(BUILD_DIR)/animation_tests.exe: tests/animation_tests.c src/core/animation_core.h
+	mkdir -p $(BUILD_DIR)
+	x86_64-w64-mingw32-gcc $(CPPFLAGS) -std=c17 -Wall -Wextra -Werror -O2 $< -lm -static-libgcc -o $@
+
+tests: $(BUILD_DIR)/core_tests.exe $(BUILD_DIR)/animation_tests.exe $(BUILD_DIR)/engine_tests.exe
 
 package: all tests
 	cp README.md README.ru.md LICENSE NOTICE $(BUILD_DIR)/

@@ -40,11 +40,10 @@ clean:
 	rm -f engine engine-testing build/main-testing.o build/audio-testing.o $(OBJS) $(DEPS) tests/core_tests tests/engine_tests tests/rust_kernel_tests tests/physics_differential tests/viewport_postprocess_tests tests/render_parity_tests tests/scene_shadow_tests tests/modeling_tests tests/animation_tests tests/studio_audio_tests
 
 
-.PHONY: all clean test test-integration test-rust test-kernels benchmark
+.PHONY: all clean test test-animation test-integration test-rust test-kernels benchmark
 
-test: tests/core_tests tests/modeling_tests tests/animation_tests tests/hmac_tests tests/asset_io_tests tests/game_saves_tests tests/controller_input_tests
+test: tests/core_tests tests/modeling_tests test-animation tests/hmac_tests tests/asset_io_tests tests/game_saves_tests tests/controller_input_tests
 	./tests/hmac_tests
-	./tests/animation_tests
 	./tests/core_tests
 	./tests/modeling_tests
 	./tests/asset_io_tests
@@ -154,8 +153,11 @@ tests/scene_shadow_tests: tests/scene_shadow_tests.cpp src/render/scene_shadows.
 test-shadows: tests/scene_shadow_tests
 	SDL_VIDEODRIVER=offscreen LIBGL_ALWAYS_SOFTWARE=1 ./tests/scene_shadow_tests
 
+test-animation: tests/animation_tests
+	./tests/animation_tests
+
 tests/animation_tests: tests/animation_tests.c src/core/animation_core.h
-	$(CC) $(CPPFLAGS) -std=c17 -Wall -Wextra -Werror -O2 $< -lm -o $@
+	$(CC) $(CPPFLAGS) -std=c17 -Wall -Wextra -Werror -O2 $(EXTRA_CXXFLAGS) $< -lm $(EXTRA_LDFLAGS) -o $@
 
 build/audio-testing.o: extensions/audio/audio_backend.c extensions/audio/audio_backend.h extensions/audio/miniaudio.h extensions/audio/stb_vorbis.c
 	mkdir -p build
