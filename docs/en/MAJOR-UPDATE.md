@@ -1,4 +1,4 @@
-# Lunoryx — Stage 0: major offline update register
+# Amiryx — Stage 0: major offline update register
 
 Baseline: **1.3.1**, commit `2212256ec5537f1fb850a1bb8298c8d323f0820b`. This register distinguishes implemented development slices from planned features; readiness and evidence are recorded per item.
 

@@ -7,7 +7,7 @@ No library below has been downloaded, vendored or added to the build. The owner 
 | Jolt Physics 5.7.0 | `jrouwe/JoltPhysics`, `cf16769bb0ede9c45d57d06068ff0689e9702f5c` | MIT | Rigid bodies, contacts/constraints, shapes, broad phase, ray/overlap queries and character support |
 | ozz-animation 0.17.0 | `guillaumeblanc/ozz-animation`, `744eb9d99f606eda849acb0b1204f7a3dc20bca1` | MIT | Skeleton pose sampling/blending, skinning reference and IK building blocks |
 
-The pins and upstream license files were inspected through read-only GitHub metadata. Jolt's `Jolt/Jolt.cmake` explicitly requires C++17. Native Lunoryx integration, performance, safety and platform compatibility are **not yet verified**.
+The pins and upstream license files were inspected through read-only GitHub metadata. Jolt's `Jolt/Jolt.cmake` explicitly requires C++17. Native Amiryx integration, performance, safety and platform compatibility are **not yet verified**.
 
 If approved:
 

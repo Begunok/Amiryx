@@ -1,5 +1,6 @@
 """Verify the MCP interface of the original Studio engine."""
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -14,7 +15,10 @@ def request(method,params=None):
     return response
 
 def call(tool,**args):return request('tools/call',{'name':tool,'arguments':args})['result']
-assert request('initialize',{'protocolVersion':'2025-06-18'})['result']['protocolVersion']=='2025-06-18'
+init=request('initialize',{'protocolVersion':'2025-06-18'})['result']
+assert init['protocolVersion']=='2025-06-18'
+version=re.search(r'^#define LUNORYX_VERSION "([^"]+)"', (Path(__file__).resolve().parents[1]/'engine_version.h').read_text(encoding='utf-8'), re.M)[1]
+assert init['serverInfo']=={'name':'Amiryx Studio','version':version},init
 assert len(request('tools/list')['result']['tools'])>=11
 result=call('add_object',name='Original engine box',type='cube');assert not result['isError']
 obj=json.loads(result['content'][0]['text'])['id']

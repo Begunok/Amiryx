@@ -29,7 +29,7 @@ evidence=Path(a.evidence);video=json.loads((evidence/'video-evidence.json').read
 assert video['passed'] and soak['passed'] and soak['cycles']>=1000
 matrix=json.loads(Path('docs/audit-v1.3.0.json').read_text());assert len(matrix)==40
 release=Path(a.release_dir)
-assets=['Lunoryx-windows-x64.zip','Lunoryx-macos-universal.zip','Verification.mp4']
+assets=['Amiryx-windows-x64.zip','Amiryx-macos-universal.zip','Verification.mp4']
 hashes={name:hashlib.sha256((release/name).read_bytes()).hexdigest() for name in assets}
 esc=lambda x:html.escape(str(x),quote=True)
 labels=dict(fixed='Исправлено',contract='Явный контракт',partial='Частичная проверка',external_requirement='Нужен сертификат',limited_evidence='Ограниченные доказательства')
@@ -43,9 +43,9 @@ if samples:memory=f'RSS: {samples[0]["rss_kib"]/1024:.1f} → {samples[-1]["rss_
 fix_path=Path(f'docs/validation/v{version}-fixes.md')
 fix_section=('<h2>Исправления '+esc(version)+'</h2><pre>'+esc(fix_path.read_text())+'</pre>') if fix_path.exists() else ''
 content=f'''<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Lunoryx {version} — verification report</title><style>
+<title>Amiryx {version} — verification report</title><style>
 body{{font:16px/1.6 system-ui,sans-serif;margin:0;background:#10151e;color:#e4ecf7}}main{{max-width:1260px;margin:auto;padding:40px 24px}}h1,h2{{line-height:1.2}}h1{{font-size:40px}}a{{color:#66c9ff}}code,pre{{font:13px/1.5 ui-monospace,monospace;overflow-wrap:anywhere}}pre{{white-space:pre-wrap}}table{{border-collapse:collapse;width:100%;font-size:14px}}th,td{{text-align:left;vertical-align:top;border:1px solid #344053;padding:12px}}th{{background:#202c3d}}.fixed{{color:#81e8ac}}.contract{{color:#7acfff}}.partial,.external_requirement,.limited_evidence{{color:#ffd18d}}.note{{background:#202c3d;padding:20px;border-left:4px solid #66c9ff}}video{{max-width:100%;border-radius:8px}}details{{padding:14px 0}}.scroll{{overflow:auto}}small{{color:#a4b7d0}}</style>
-<main><small>Lunoryx Studio · English / Русский</small><h1>Проверка релиза {version}</h1>
+<main><small>Amiryx Studio · English / Русский</small><h1>Проверка релиза {version}</h1>
 <p>Проверенный коммит: <a href="https://github.com/kittkanev/Lunoryx/commit/{commit}"><code>{commit}</code></a>.
 <a href="{esc(run['html_url'])}">Успешный полный CI</a>. Лицензия движка: GPL-3.0-only.</p>
 <div class="note">Выполнены проверки перечисленных сценариев. Конечный набор тестов не доказывает отсутствие всех возможных ошибок, уязвимостей, утечек или проблем драйверов. Ниже отдельно указаны ограничения и вопросы, требующие внешних сертификатов или оборудования.</div>

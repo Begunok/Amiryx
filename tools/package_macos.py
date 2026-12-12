@@ -10,7 +10,7 @@ from pathlib import Path
 from macos_bundle_checks import is_macho, read_version, validate_dependencies
 
 p = argparse.ArgumentParser()
-p.add_argument('--output', default='build/macos/Lunoryx.app')
+p.add_argument('--output', default='build/macos/Amiryx.app')
 p.add_argument('--runtime', required=True)
 args = p.parse_args()
 version = read_version(Path('engine_version.h').read_text())
@@ -21,12 +21,12 @@ contents = app / 'Contents'
 (contents / 'MacOS').mkdir(parents=True)
 resources = contents / 'Resources'
 resources.mkdir()
-shutil.copy2('engine', contents / 'MacOS/Lunoryx')
-info = dict(CFBundleIdentifier='org.lunoryx.studio', CFBundleName='Lunoryx',
-            CFBundleDisplayName='Lunoryx Studio', CFBundleExecutable='Lunoryx',
+shutil.copy2('engine', contents / 'MacOS/Amiryx')
+info = dict(CFBundleIdentifier='org.lunoryx.studio', CFBundleName='Amiryx',
+            CFBundleDisplayName='Amiryx Studio', CFBundleExecutable='Amiryx',
             CFBundlePackageType='APPL', CFBundleShortVersionString=version,
             CFBundleVersion=version, LSMinimumSystemVersion='15.0',
-            NSHighResolutionCapable=True, CFBundleIconFile='Lunoryx.icns')
+            NSHighResolutionCapable=True, CFBundleIconFile='Amiryx.icns')
 with (contents / 'Info.plist').open('wb') as f:
     plistlib.dump(info, f)
 arch = 'arm64' if platform.machine() == 'arm64' else 'x64'
@@ -35,10 +35,10 @@ for folder in ['docs', 'examples']:
     shutil.copytree(folder, resources / folder)
 shutil.copytree('assets/platforms', resources/'assets/platforms')
 shutil.copytree('assets/readme', resources/'assets/readme')
-shutil.copy2('assets/lunoryx-logo.png', resources/'assets/lunoryx-logo.png')
+shutil.copy2('assets/amiryx-logo.png', resources/'assets/amiryx-logo.png')
 for name in ['LICENSE', 'NOTICE', 'README.md', 'README.ru.md']:
     shutil.copy2(name, resources / name)
-iconset = Path('build/Lunoryx.iconset')
+iconset = Path('build/Amiryx.iconset')
 if iconset.is_symlink():iconset.unlink()
 elif iconset.exists():shutil.rmtree(iconset)
 iconset.mkdir()
@@ -47,13 +47,13 @@ try:
         for scale in (1, 2):
             suffix = '@2x' if scale == 2 else ''
             subprocess.run(['sips', '-z', str(size*scale), str(size*scale),
-                            'assets/lunoryx-logo.png', '--out',
+                            'assets/amiryx-logo.png', '--out',
                             str(iconset / f'icon_{size}x{size}{suffix}.png')], check=True,
                            stdout=subprocess.DEVNULL)
-    subprocess.run(['iconutil', '-c', 'icns', str(iconset), '-o', str(resources/'Lunoryx.icns')], check=True)
+    subprocess.run(['iconutil', '-c', 'icns', str(iconset), '-o', str(resources/'Amiryx.icns')], check=True)
 finally:
     shutil.rmtree(iconset)
-subprocess.run(['dylibbundler', '-od', '-b', '-x', str(contents/'MacOS/Lunoryx'),
+subprocess.run(['dylibbundler', '-od', '-b', '-x', str(contents/'MacOS/Amiryx'),
                 '-d', str(contents/'Frameworks'), '-p', '@executable_path/../Frameworks/'], check=True)
 # Homebrew now supplies SDL2 through sdl2-compat, which dlopens SDL3.
 # Bundle that hidden dependency explicitly; otool alone cannot discover it.
@@ -67,7 +67,7 @@ try:
         subprocess.run(['install_name_tool','-id','@loader_path/libSDL3.dylib',str(target)],check=True)
 except subprocess.CalledProcessError:
     raise SystemExit('Cannot bundle the SDL3 dependency required by sdl2-compat')
-main_commands=subprocess.check_output(['otool','-l',str(contents/'MacOS/Lunoryx')],text=True)
+main_commands=subprocess.check_output(['otool','-l',str(contents/'MacOS/Amiryx')],text=True)
 worker=resources/'CSharp'/arch/'Luaryx.Worker'
 worker_commands=subprocess.check_output(['otool','-l',str(worker)],text=True)
 for native in (f for f in app.rglob('*') if f.is_file() and is_macho(f)):
@@ -76,7 +76,7 @@ for native in (f for f in app.rglob('*') if f.is_file() and is_macho(f)):
     managed=native.is_relative_to(resources/'CSharp')
     validate_dependencies(native,app,dependencies,commands,
                           worker_commands if managed else main_commands,
-                          worker if managed else contents/'MacOS/Lunoryx')
+                          worker if managed else contents/'MacOS/Amiryx')
 # Sign inner native libraries first, then the enclosing bundle. No publisher
 # certificate is implied: this is an explicit ad-hoc signature for local use.
 for library in sorted((contents/'Frameworks').glob('*.dylib')):

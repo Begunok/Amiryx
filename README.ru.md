@@ -1,5 +1,5 @@
-<p align="center"><img src="assets/lunoryx-logo.png" width="112" alt="Lunoryx Studio" /></p>
-<h1 align="center">Lunoryx Studio</h1>
+<p align="center"><img src="assets/amiryx-logo.png" width="112" alt="Amiryx Studio" /></p>
+<h1 align="center">Amiryx Studio</h1>
 <p align="center"><a href="README.md">English</a> · <a href="README.ru.md">Русский</a></p>
 
 Редактор 3D-сцен, моделирования, анимаций, скриптов и самостоятельных игр.
@@ -16,7 +16,7 @@
 
 В 1.3.1 исправлены очистка аудио и GPU, нечисловые границы объектов, ложные несохранённые изменения, смещения больших файлов, Lua-строки звуков и проверки генератора справки/упаковки macOS. [Отчёт об исправлениях](docs/validation/v1.3.1-fixes.md).
 
-Разработка 1.4.0: [реестр офлайн-обновления](docs/ru/MAJOR-UPDATE.md), [аутентификация паков внешним ключом](docs/ru/PACKAGE-AUTH.md). Возможности P1/P2 отслеживаются отдельно; крупное обновление ещё не объявлено завершённым.
+Разработка 1.4.0: [черновик описания версии](docs/release-notes-v1.4.0.md), [реестр офлайн-обновления](docs/ru/MAJOR-UPDATE.md), [аутентификация паков внешним ключом](docs/ru/PACKAGE-AUTH.md). Возможности P1/P2 отслеживаются отдельно; крупное обновление ещё не объявлено завершённым.
 
 ## Проекты и код
 

@@ -1,8 +1,8 @@
-# Lunoryx — Creator Handbook
+# Amiryx — Creator Handbook
 
 ## 01 · Start creating
 
-Lunoryx keeps your docked Workspace, Explorer, Properties, Tools and Output. Open Window > API Docs at any time. All text, including Russian, uses the embedded DejaVu Sans font. Change Settings > Text size; no font installation is required.
+Amiryx keeps your docked Workspace, Explorer, Properties, Tools and Output. Open Window > API Docs at any time. All text, including Russian, uses the embedded DejaVu Sans font. Change Settings > Text size; no font installation is required.
 ### First scene
 - Tools > Build adds primitives. Select in Explorer or in Scene.
 - Q selects; W moves; E rotates; R scales. Drag a colored axis or plane.
@@ -92,7 +92,7 @@ end
 Getters: get_position, get_rotation, get_scale, get_color, get_material, get_velocity, get_property. Object tools: duplicate_object, remove_object, find_object, get_object_count, set_visible, set_wireframe, set_name, clear_scene. Mesh tools: make_editable, sculpt, merge_objects, mesh_operation. Audio: add_sound, play_sound, stop_sound.
 ### Standalone
 Tools > Game / Build assigns the startup script and builds Game.exe with scene/resources. Test the relocated EXE with the source files unavailable. The runtime contains the same animation and trigger systems.
-MCP: Lunoryx.exe --mcp, stdio, separate headless scene. Save a project from MCP and open it in Studio; it does not attach to an already running editor. Detailed legacy API topics remain available under API reference in this window.
+MCP: Amiryx.exe --mcp, stdio, separate headless scene. Save a project from MCP and open it in Studio; it does not attach to an already running editor. Detailed legacy API topics remain available under API reference in this window.
 
 ## 07 · Fly, select and render
 
@@ -114,7 +114,7 @@ Lighting is realtime rasterization with a directional sun and an approximate hem
 
 ### Your own game identity
 Open Build Game in the top menu (also Tools > Character > Game / Build settings). Stop simulation before building. Give the game its own title; this becomes its window title. Studio branding is not added to the game window.
-Choose a square PNG icon, 16–256 px (256×256 recommended). On Windows, Choose icon opens a file picker; Clear icon uses the system default, not the Lunoryx logo. The PNG is embedded in the package and Windows EXE resources, so both Explorer and the running game use it. Windows may cache an old Explorer icon: try a new output filename.
+Choose a square PNG icon, 16–256 px (256×256 recommended). On Windows, Choose icon opens a file picker; Clear icon uses the system default, not the Amiryx logo. The PNG is embedded in the package and Windows EXE resources, so both Explorer and the running game use it. Windows may cache an old Explorer icon: try a new output filename.
 ### Display and startup
 - Startup display: Windowed or Fullscreen (desktop). Fullscreen uses the current desktop resolution without changing the monitor mode.
 - Window width/height apply to windowed mode: 320–7680 by 200–4320. Resizable window and Game VSync are independent settings.

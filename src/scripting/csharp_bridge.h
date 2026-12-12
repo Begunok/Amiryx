@@ -24,6 +24,24 @@ static nlohmann::json ManagedSceneSnapshot(){
 static void ApplyManagedResponse(const nlohmann::json& response){
   if(!response.value("ok",false)){g_CSharpDiagnostics=response.value("diagnostics",nlohmann::json::array());throw std::runtime_error(response.value("error",std::string("C# worker error")));}
   const auto& commands=response.at("commands");if(!commands.is_array()||commands.size()>4096)throw std::runtime_error("C# command budget exceeded");
+  const auto& messages=response.at("messages");
+  constexpr size_t receiveBudget=256;
+  if(!messages.is_array()||messages.size()>receiveBudget)throw std::runtime_error("C# message budget exceeded");
+  if(g_ToLuaMessages.size()>receiveBudget-messages.size())throw std::runtime_error("Luaryx receive budget exceeded");
+  const auto& logs=response.at("logs");
+  if(!logs.is_array()||logs.size()>4096)throw std::runtime_error("Invalid C# worker logs");
+  std::vector<std::string> stagedLogs;
+  stagedLogs.reserve(logs.size());
+  for(const auto& log:logs){
+    if(!log.is_string())throw std::runtime_error("Invalid C# worker log entry");
+    const auto& text=log.get_ref<const std::string&>();
+    stagedLogs.push_back("[C#] "+text.substr(0,4096)+"\n");
+  }
+  std::vector<nlohmann::json> stagedMessages;
+  if(!messages.empty()){
+    stagedMessages=g_ToLuaMessages;
+    stagedMessages.insert(stagedMessages.end(),messages.begin(),messages.end());
+  }
   if(!commands.empty()){
     auto changed=g_Objects;uint64_t next=ObjectIdCounter().load();
     for(const auto& command:commands){auto op=command.at("op").get<std::string>();uint64_t id=ReadUnsigned(command.at("id"),uint64_t(std::numeric_limits<int64_t>::max()));
@@ -37,8 +55,8 @@ static void ApplyManagedResponse(const nlohmann::json& response){
     }
     CheckSceneMeshBudget(changed,0);g_Objects.swap(changed);ReserveObjectId(next);
   }
-  const auto& messages=response.at("messages");if(!messages.is_array()||messages.size()>256)throw std::runtime_error("C# message budget exceeded");for(const auto& message:messages){if(g_ToLuaMessages.size()>=256)throw std::runtime_error("Luaryx receive budget exceeded");g_ToLuaMessages.push_back(message);}
-  for(const auto& log:response.at("logs")){auto text=log.get<std::string>();AppendConsole("[C#] "+text.substr(0,4096)+"\n");}
+  if(!messages.empty())g_ToLuaMessages.swap(stagedMessages);
+  for(const auto& line:stagedLogs)AppendConsole(line);
 }
 static void ManagedExchange(nlohmann::json request,int milliseconds){request["scene"]=ManagedSceneSnapshot();request["nextId"]=ObjectIdCounter().load();auto text=request.dump();if(text.size()>8*1024*1024)throw std::runtime_error("C# scene/message request exceeds 8 MiB");auto reply=g_ManagedWorker.Exchange(text,milliseconds,8*1024*1024);CheckJsonBudget(reply.begin(),reply.end());ApplyManagedResponse(nlohmann::json::parse(reply));}
 static void StartManagedScripts(){

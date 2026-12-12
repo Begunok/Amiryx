@@ -1,5 +1,6 @@
 #pragma once
 #include <filesystem>
+#include "recent_filter.h"
 namespace ProjectFS=std::filesystem;
 static ProjectFS::path ProjectNativePath(const std::string& value){
 #ifdef _WIN32
@@ -40,10 +41,25 @@ static void RenderProjectLauncher(){
   if(ImGui::BeginPopupModal("Trust C# code?",nullptr,ImGuiWindowFlags_AlwaysAutoResize)){ImGui::TextWrapped("C# can access files, network and processes with your OS permissions.\nRun only projects and C# sources you trust. Trust lasts for this session.");if(ImGui::Button("Trust and run")){g_CSharpTrusted=true;if(g_PhysicsRunning){StopSimulation();StartSimulation();}else StartManagedScripts();ImGui::CloseCurrentPopup();}ImGui::SameLine();if(ImGui::Button("Cancel")){if(g_PhysicsRunning)StopSimulation();ImGui::CloseCurrentPopup();}ImGui::EndPopup();}
   if(!g_ShowProjectPicker)return;
   auto viewport=ImGui::GetMainViewport();ImGui::SetNextWindowPos(viewport->WorkPos);ImGui::SetNextWindowSize(viewport->WorkSize);ImGui::Begin("Projects",nullptr,ImGuiWindowFlags_NoDecoration|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoResize|ImGuiWindowFlags_NoDocking);
-  ImGui::SetCursorPos(ImVec2(std::max(24.f,(viewport->WorkSize.x-760)*.5f),std::max(24.f,(viewport->WorkSize.y-510)*.5f)));ImGui::BeginChild("Project home",ImVec2(760,510),ImGuiChildFlags_Borders);if(g_LogoTexture){ImGui::Image(ImTextureID(g_LogoTexture),ImVec2(56,56));ImGui::SameLine();}ImGui::TextUnformatted("Lunoryx Studio\nProjects / Проекты");ImGui::SeparatorText("Create a project / Создать проект");
+  ImGui::SetCursorPos(ImVec2(std::max(24.f,(viewport->WorkSize.x-760)*.5f),std::max(24.f,(viewport->WorkSize.y-510)*.5f)));ImGui::BeginChild("Project home",ImVec2(760,510),ImGuiChildFlags_Borders);if(g_LogoTexture){ImGui::Image(ImTextureID(g_LogoTexture),ImVec2(56,56));ImGui::SameLine();}ImGui::TextUnformatted(LUNORYX_NAME " Studio\nProjects / Проекты");ImGui::SeparatorText("Create a project / Создать проект");
   static char name[129]="My Project",folder[2048]="";ImGui::InputText("Name / Имя",name,sizeof(name));ImGui::InputText("Folder / Папка",folder,sizeof(folder));ImGui::SameLine();if(ImGui::Button("Browse...")){auto chosen=ChooseProjectDirectory();if(!chosen.empty())std::snprintf(folder,sizeof(folder),"%s",chosen.c_str());}
   if(ImGui::Button("Create project")){if(folder[0])CreateProjectFolder(name,folder);else AppendConsole("Choose the project folder first.\n");}ImGui::SameLine();if(ImGui::Button("Open folder")){auto chosen=folder[0]?std::string(folder):ChooseProjectDirectory();if(!chosen.empty())OpenProjectFolder(chosen);}
-  ImGui::SeparatorText("Recent projects / Недавние");for(const auto& recent:g_RecentProjects)if(ImGui::Selectable(recent.c_str())){OpenProjectFolder(recent);break;}
+  ImGui::SeparatorText("Recent projects / Недавние");
+  static char query[256]{};
+  ImGui::InputTextWithHint("##recent-filter","Filter by path / Поиск по пути",query,sizeof(query));
+  ImGui::SameLine();
+  if(ImGui::Button("Clear / Сбросить"))query[0]=0;
+  const std::string filter(query);
+  bool matched=false;
+  for(const auto& recent:g_RecentProjects){
+    if(!RecentPathMatches(recent,filter))continue;
+    matched=true;
+    if(ImGui::Selectable(recent.c_str())){
+      if(OpenProjectFolder(recent))query[0]=0;
+      break;
+    }
+  }
+  if(!matched && query[0])ImGui::TextDisabled("No matches / Ничего не найдено");
   ImGui::Separator();ImGui::TextWrapped("A project folder stores its scene, scripts, assets and recovery snapshots together.\nLua/Luaryx and C# share scene entities, properties and messages.");ImGui::TextWrapped("%s",g_ConsoleOutput.substr(g_ConsoleOutput.size()>900?g_ConsoleOutput.size()-900:0).c_str());if(ImGui::Button("Exit"))g_ExitRequested=true;ImGui::EndChild();ImGui::End();
 }
 #include "src/io/sha256.h"

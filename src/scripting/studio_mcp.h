@@ -216,7 +216,7 @@ static int RunStudioMcp() {
                 {{"tools", nlohmann::json::object()},
                  {"resources", nlohmann::json::object()}}},
                {"serverInfo",
-                {{"name", "Lunoryx Studio"}, {"version", LUNORYX_VERSION}}}});
+                {{"name", LUNORYX_NAME " Studio"}, {"version", LUNORYX_VERSION}}}});
       } else if (method == "ping")
         reply(id, nlohmann::json::object());
       else if (method == "tools/list") {

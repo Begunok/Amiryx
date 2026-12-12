@@ -31,7 +31,7 @@ $(BUILD_DIR)/core_tests.exe: tests/core_tests.cpp src/core/scene_core.h src/core
 	mkdir -p $(BUILD_DIR)
 	$(CXX) $(CPPFLAGS) -std=c++11 -Wall -Wextra -Werror -O2 $< $(LDFLAGS) -o $@
 
-$(BUILD_DIR)/app-icon.o: assets/app.rc assets/lunoryx.ico assets/windows.manifest
+$(BUILD_DIR)/app-icon.o: assets/app.rc assets/amiryx.ico assets/windows.manifest
 	mkdir -p $(BUILD_DIR)
 	x86_64-w64-mingw32-windres -i $< -o $@
 
@@ -45,7 +45,7 @@ package: all tests
 	cp README.md README.ru.md LICENSE NOTICE $(BUILD_DIR)/
 	cp -r examples docs $(BUILD_DIR)/
 	mkdir -p $(BUILD_DIR)/assets
-	cp assets/lunoryx-logo.png $(BUILD_DIR)/assets/
+	cp assets/amiryx-logo.png $(BUILD_DIR)/assets/
 	cp -r assets/readme assets/platforms $(BUILD_DIR)/assets/
 	mkdir -p $(BUILD_DIR)/licenses
 	cp docs/licenses/* $(BUILD_DIR)/licenses/

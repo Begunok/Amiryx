@@ -52,3 +52,5 @@ __pycache__/
 /tests/worker_process_tests
 /tests/hmac_tests
 /tests/*.pre-1.4.bak
+
+/tests/asset_io_tests

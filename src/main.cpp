@@ -98,7 +98,7 @@ static void StopSimulation();
 static void CreateSampleGame();
 
 char g_ScriptBuffer[1024 * 16] =
-    "-- Lunoryx: Interactive Demo Script\n"
+    "-- " LUNORYX_NAME ": Interactive Demo Script\n"
     "print('Initializing procedural scene...', true, nil)\n"
     "clear_scene()\n\n"
     "local sun = add_object('Sun', 'sphere')\n"
@@ -913,7 +913,7 @@ static int ExportAccessor(tinygltf::Model& model,const void* data,size_t bytes,s
 
 static tinygltf::Model BuildGLBModel(const std::vector<GameObject>& objects,std::string& report) {
         size_t decodedBytes=0;
-        tinygltf::Model model;model.asset.version="2.0";model.asset.generator=LUNORYX_NAME " " LUNORYX_VERSION;model.buffers.emplace_back();tinygltf::Scene scene;scene.name="Lunoryx Scene";std::map<std::vector<unsigned char>,int> exportedTextures;
+        tinygltf::Model model;model.asset.version="2.0";model.asset.generator=LUNORYX_NAME " " LUNORYX_VERSION;model.buffers.emplace_back();tinygltf::Scene scene;scene.name=LUNORYX_NAME " Scene";std::map<std::vector<unsigned char>,int> exportedTextures;
         for(const auto& object:objects){if(!object.Visible)continue;auto data=Model::FromObject(object);if(data.Positions.empty()||data.Faces.empty()){report+="Skipped empty object: "+object.Name+"\n";continue;}Model::Check(data);if(data.Normals.size()!=data.Positions.size())Model::Triangulate(data);
             std::vector<double> low={data.Positions[0],data.Positions[1],data.Positions[2]},high=low;for(size_t i=0;i<data.Positions.size();i+=3)for(int k=0;k<3;++k){low[k]=std::min(low[k],double(data.Positions[i+k]));high[k]=std::max(high[k],double(data.Positions[i+k]));}
             int positions=ExportAccessor(model,data.Positions.data(),data.Positions.size()*4,data.Positions.size()/3,TINYGLTF_COMPONENT_TYPE_FLOAT,TINYGLTF_TYPE_VEC3,TINYGLTF_TARGET_ARRAY_BUFFER,low,high);
@@ -994,7 +994,7 @@ int main(int argc, char* argv[]) {
 #ifdef __APPLE__
     if(!g_PlayerMode){auto package=NormalizePath(PathDirectory(GamePackage::ExecutablePath())+"/../Resources/Game.lnx");if(AssetExists(package)){g_PlayerMode=GamePackage::Read(package,assets);if(!g_PlayerMode)throw std::runtime_error("Missing authenticated game package");}}
 #endif
-    if(g_PlayerMode)VirtualAssets()=std::move(assets);}catch(const std::exception& e){if(argc>1&&std::strcmp(argv[1],"--verify-package")==0)std::cerr<<e.what()<<"\n";else SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR,"Lunoryx - invalid game package",e.what(),nullptr);return 1;}
+    if(g_PlayerMode)VirtualAssets()=std::move(assets);}catch(const std::exception& e){if(argc>1&&std::strcmp(argv[1],"--verify-package")==0)std::cerr<<e.what()<<"\n";else SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR,LUNORYX_NAME " - invalid game package",e.what(),nullptr);return 1;}
     if(argc>1&&std::strcmp(argv[1],"--verify-package")==0){
       if(!g_PlayerMode&&argc==3){try{std::map<std::string,std::vector<unsigned char>> inspected;if(!GamePackage::Read(argv[2],inspected))return 2;}catch(const std::exception& error){std::cerr<<error.what()<<"\n";return 1;}}
       else if(!g_PlayerMode)return 2;
@@ -1007,7 +1007,7 @@ int main(int argc, char* argv[]) {
     SDL_SetHint("SDL_WINDOWS_DPI_AWARENESS","permonitorv2");
     SDL_SetMainReady();
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_TIMER | SDL_INIT_GAMECONTROLLER) != 0) {
-        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR,"Lunoryx - SDL initialization failed",SDL_GetError(),nullptr);
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR,LUNORYX_NAME " - SDL initialization failed",SDL_GetError(),nullptr);
         return 1;
     }
 
@@ -1025,14 +1025,14 @@ int main(int argc, char* argv[]) {
     if(g_PlayerMode)window_flags=SDL_WindowFlags(window_flags|SDL_WINDOW_HIDDEN);
     SDL_Window* window = SDL_CreateWindow(LUNORYX_WINDOW_TITLE, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, 1360, 800, window_flags);
     if (!window) {
-        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR,"Lunoryx - Window creation failed",SDL_GetError(),nullptr);
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR,LUNORYX_NAME " - Window creation failed",SDL_GetError(),nullptr);
         SDL_Quit();
         return 1;
     }
 
     SDL_GLContext gl_context = SDL_GL_CreateContext(window);
     if (!gl_context) {
-        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR,"Lunoryx - OpenGL initialization failed",SDL_GetError(),window);
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR,LUNORYX_NAME " - OpenGL initialization failed",SDL_GetError(),window);
         SDL_DestroyWindow(window);
         SDL_Quit();
         return 1;
@@ -1063,7 +1063,7 @@ int main(int argc, char* argv[]) {
     ImGui_ImplOpenGL3_Init(glsl_version);
 
     if(!g_ViewportTarget.Initialize()) {
-        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR,"Lunoryx","OpenGL framebuffer support is required. Please update your GPU driver.",window);
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR,LUNORYX_NAME,"OpenGL framebuffer support is required. Please update your GPU driver.",window);
         g_ViewportTarget.Destroy();ImGui_ImplOpenGL3_Shutdown();ImGui_ImplSDL2_Shutdown();ImGui::DestroyContext();SDL_GL_DeleteContext(gl_context);SDL_DestroyWindow(window);SDL_Quit();return 1;
     }
     int logoWidth=0,logoHeight=0,channels=0;

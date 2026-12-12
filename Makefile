@@ -35,19 +35,23 @@ engine: $(OBJS) $(RUST_LIB)
 -include $(DEPS)
 
 clean:
-	rm -f tests/hmac_tests tests/hmac_tests.d
+	rm -f tests/hmac_tests tests/hmac_tests.d tests/asset_io_tests tests/asset_io_tests.d
 	rm -f engine engine-testing build/main-testing.o build/audio-testing.o $(OBJS) $(DEPS) tests/core_tests tests/engine_tests tests/rust_kernel_tests tests/physics_differential tests/viewport_postprocess_tests tests/render_parity_tests tests/scene_shadow_tests tests/modeling_tests tests/animation_tests tests/studio_audio_tests
 
 
 .PHONY: all clean test test-integration test-rust test-kernels benchmark
 
-test: tests/core_tests tests/modeling_tests tests/animation_tests tests/hmac_tests
+test: tests/core_tests tests/modeling_tests tests/animation_tests tests/hmac_tests tests/asset_io_tests
 	./tests/hmac_tests
 	./tests/animation_tests
 	./tests/core_tests
 	./tests/modeling_tests
+	./tests/asset_io_tests
 
-tests/core_tests: tests/core_tests.cpp src/core/scene_core.h src/core/scene_tools.h src/editor/editor_transform.h src/core/animation_core.h
+tests/asset_io_tests: tests/asset_io_tests.cpp src/io/asset_io.h src/io/secure_asset_io.h
+	$(CXX) $(CPPFLAGS) -std=c++17 -Wall -Wextra -Werror -O2 $(EXTRA_CXXFLAGS) $< $(EXTRA_LDFLAGS) -o $@
+
+tests/core_tests: tests/core_tests.cpp src/core/scene_core.h src/core/scene_tools.h src/editor/editor_transform.h src/core/animation_core.h src/editor/recent_filter.h src/editor/build_info.h engine_version.h
 	$(CXX) $(CPPFLAGS) -std=c++11 -Wall -Wextra -pedantic -Werror -O2 $< -o $@
 
 test-integration: tests/engine_tests

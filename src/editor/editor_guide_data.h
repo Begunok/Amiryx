@@ -1,7 +1,7 @@
 #pragma once
 struct StudioGuideTopic { const char* Title[2]; const char* Body[2]; };
 static const StudioGuideTopic kStudioGuide[]={
-{{"01 · Start creating","01 · Начало работы"},{R"GUIDE(Lunoryx keeps your docked Workspace, Explorer, Properties, Tools and Output. Open Window > API Docs at any time. All text, including Russian, uses the embedded DejaVu Sans font. Change Settings > Text size; no font installation is required.
+{{"01 · Start creating","01 · Начало работы"},{R"GUIDE(Amiryx keeps your docked Workspace, Explorer, Properties, Tools and Output. Open Window > API Docs at any time. All text, including Russian, uses the embedded DejaVu Sans font. Change Settings > Text size; no font installation is required.
 ### First scene
 - Tools > Build adds primitives. Select in Explorer or in Scene.
 - Q selects; W moves; E rotates; R scales. Drag a colored axis or plane.
@@ -9,7 +9,7 @@ static const StudioGuideTopic kStudioGuide[]={
 - Ctrl+S saves .lunoryx. Project files contain scene metadata; GLB exports geometry and materials.
 - Edit > Undo/Redo restores completed scene edits. F11 expands the code editor; F5 runs the active script.
 ### Play safely
-Play Simulation / F6 starts the runtime and startup Lua script. Stop restores the editor scene, resources and environment. Saving/building a game is available while stopped. Loaded Lua scripts run only when explicitly started or assigned as the game startup script.)GUIDE",R"GUIDE(Lunoryx сохраняет привычные панели Workspace, Explorer, Properties, Tools и Output. Откройте Window > API Docs для справки. Встроенный шрифт DejaVu Sans поддерживает кириллицу. Размер текста меняется в Settings > Text size; устанавливать шрифты отдельно не нужно.
+Play Simulation / F6 starts the runtime and startup Lua script. Stop restores the editor scene, resources and environment. Saving/building a game is available while stopped. Loaded Lua scripts run only when explicitly started or assigned as the game startup script.)GUIDE",R"GUIDE(Amiryx сохраняет привычные панели Workspace, Explorer, Properties, Tools и Output. Откройте Window > API Docs для справки. Встроенный шрифт DejaVu Sans поддерживает кириллицу. Размер текста меняется в Settings > Text size; устанавливать шрифты отдельно не нужно.
 ### Первая сцена
 - Tools > Build добавляет примитивы. Выбирайте объекты в Explorer или Scene.
 - Q — выделение; W — перемещение; E — вращение; R — масштаб. Тяните цветную ось или плоскость.
@@ -128,7 +128,7 @@ end
 Getters: get_position, get_rotation, get_scale, get_color, get_material, get_velocity, get_property. Object tools: duplicate_object, remove_object, find_object, get_object_count, set_visible, set_wireframe, set_name, clear_scene. Mesh tools: make_editable, sculpt, merge_objects, mesh_operation. Audio: add_sound, play_sound, stop_sound.
 ### Standalone
 Tools > Game / Build assigns the startup script and builds Game.exe with scene/resources. Test the relocated EXE with the source files unavailable. The runtime contains the same animation and trigger systems.
-MCP: Lunoryx.exe --mcp, stdio, separate headless scene. Save a project from MCP and open it in Studio; it does not attach to an already running editor. Detailed legacy API topics remain available under API reference in this window.)GUIDE",R"GUIDE(Индексы объектов строго с нуля. После удаления следующие индексы сдвигаются; вызывайте find_object(name) после изменения состава сцены. MCP использует стабильные ID.
+MCP: Amiryx.exe --mcp, stdio, separate headless scene. Save a project from MCP and open it in Studio; it does not attach to an already running editor. Detailed legacy API topics remain available under API reference in this window.)GUIDE",R"GUIDE(Индексы объектов строго с нуля. После удаления следующие индексы сдвигаются; вызывайте find_object(name) после изменения состава сцены. MCP использует стабильные ID.
 ### Основной API
 ```lua
 local i = add_object('Box', 'cube') -- cube / pyramid / sphere / cylinder / plane
@@ -146,7 +146,7 @@ end
 Чтение: get_position, get_rotation, get_scale, get_color, get_material, get_velocity, get_property. Объекты: duplicate_object, remove_object, find_object, get_object_count, set_visible, set_wireframe, set_name, clear_scene. Меши: make_editable, sculpt, merge_objects, mesh_operation. Звук: add_sound, play_sound, stop_sound.
 ### Отдельная игра
 В Tools > Game / Build назначьте стартовый скрипт и соберите Game.exe со сценой и ресурсами. Проверьте EXE после переноса, без исходных файлов. Анимации и триггеры используют тот же код, что в редакторе.
-MCP: Lunoryx.exe --mcp, транспорт stdio, отдельная сцена без интерфейса. Сохраните проект через MCP и откройте в Studio; подключение к запущенному редактору не выполняется. Подробная прежняя справка API доступна в разделе API reference этого окна.)GUIDE"}},
+MCP: Amiryx.exe --mcp, транспорт stdio, отдельная сцена без интерфейса. Сохраните проект через MCP и откройте в Studio; подключение к запущенному редактору не выполняется. Подробная прежняя справка API доступна в разделе API reference этого окна.)GUIDE"}},
 {{"07 · Fly, select and render","07 · Полёт, выделение и рендер"},{R"GUIDE(### Six directions
 The transform gizmo has positive and negative handles for X, Y and Z. Drag either end in either direction; the center supports plane/free translation.
 ### Free camera
@@ -174,7 +174,7 @@ Lighting is realtime rasterization with a directional sun and an approximate hem
 Это растровый рендер в реальном времени с направленным солнцем и приближённым освещением полусферы. Трассировка путей и отражения карты окружения не включены. Интерфейс и итоговая текстура сохраняют заданное разрешение.)GUIDE"}},
 {{"08 · Build your game EXE","08 · Сборка своего игрового EXE"},{R"GUIDE(### Your own game identity
 Open Build Game in the top menu (also Tools > Character > Game / Build settings). Stop simulation before building. Give the game its own title; this becomes its window title. Studio branding is not added to the game window.
-Choose a square PNG icon, 16–256 px (256×256 recommended). On Windows, Choose icon opens a file picker; Clear icon uses the system default, not the Lunoryx logo. The PNG is embedded in the package and Windows EXE resources, so both Explorer and the running game use it. Windows may cache an old Explorer icon: try a new output filename.
+Choose a square PNG icon, 16–256 px (256×256 recommended). On Windows, Choose icon opens a file picker; Clear icon uses the system default, not the Amiryx logo. The PNG is embedded in the package and Windows EXE resources, so both Explorer and the running game use it. Windows may cache an old Explorer icon: try a new output filename.
 ### Display and startup
 - Startup display: Windowed or Fullscreen (desktop). Fullscreen uses the current desktop resolution without changing the monitor mode.
 - Window width/height apply to windowed mode: 320–7680 by 200–4320. Resizable window and Game VSync are independent settings.
@@ -186,7 +186,7 @@ Choose output EXE (Windows file picker) or type its path, then Build standalone 
 Move the game to an empty folder to test it independently. Esc exits; R restarts. Build on Windows to customize Windows EXE resources. Linux builds produce a native Linux game, not a Windows cross-compile.
 )GUIDE",R"GUIDE(### Название и иконка своей игры
 Откройте Build Game в верхнем меню (или Tools > Character > Game / Build settings). Остановите симуляцию перед сборкой. Game title — собственное название окна игры. Оформление Studio в игровое окно не добавляется.
-Выберите квадратную PNG-иконку 16–256 пикселей, рекомендуется 256×256. В Windows кнопка Choose icon открывает выбор файла. Clear icon оставляет системную иконку, без логотипа Lunoryx. Картинка встраивается и в ресурсы Windows EXE для Проводника, и в пакет для окна игры; исходный PNG после сборки не нужен. Windows может кэшировать старую иконку: попробуйте новое имя EXE.
+Выберите квадратную PNG-иконку 16–256 пикселей, рекомендуется 256×256. В Windows кнопка Choose icon открывает выбор файла. Clear icon оставляет системную иконку, без логотипа Amiryx. Картинка встраивается и в ресурсы Windows EXE для Проводника, и в пакет для окна игры; исходный PNG после сборки не нужен. Windows может кэшировать старую иконку: попробуйте новое имя EXE.
 ### Окно и запуск
 - Startup display: Windowed — окно, Fullscreen (desktop) — полный экран в текущем разрешении рабочего стола, без переключения видеорежима монитора.
 - Window width/height задают оконный размер: ширина 320–7680, высота 200–4320. Resizable window разрешает менять размер, Game VSync управляет вертикальной синхронизацией.

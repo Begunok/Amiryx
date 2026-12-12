@@ -107,7 +107,7 @@ jobs:
         run: xvfb-run -a -s '-screen 0 1440x900x24' python tools/record_verification.py ./engine --output build/evidence/Verification.mp4
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: lunoryx-verification
+          name: amiryx-verification
           path: build/evidence/
       - name: Address, undefined behavior and leak checks
         run: |
@@ -137,7 +137,7 @@ jobs:
         run: make -j2 -f Makefile.win package build/win/engine-testing.exe && python tools/verify_windows.py build/win/engine.exe
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: lunoryx-windows-x64
+          name: amiryx-windows-x64
           path: |
             build/win/*.exe
             build/win/README.md
@@ -157,7 +157,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: lunoryx-windows-x64
+          name: amiryx-windows-x64
       - name: Run MinGW binaries on Windows
         shell: pwsh
         run: |
@@ -262,7 +262,7 @@ jobs:
         run: ./tools/sign_release_windows.ps1 -ArtifactRoot .
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: lunoryx-game-demo
+          name: amiryx-game-demo
           path: |
             build/GemTrail.exe
             build/game-windows.png
@@ -311,15 +311,15 @@ jobs:
           ./engine --generate-package-key "$RUNNER_TEMP/lunoryx-package.key"
           export LUNORYX_PACKAGE_KEY_FILE="$RUNNER_TEMP/lunoryx-package.key"
           python3 tools/package_macos.py --runtime Runtime
-          build/macos/Lunoryx.app/Contents/MacOS/Lunoryx --mcp < /dev/null
-          otool -L build/macos/Lunoryx.app/Contents/MacOS/Lunoryx
-          build/macos/Lunoryx.app/Contents/MacOS/Lunoryx --create-example build/mac-game.lunoryx
-          build/macos/Lunoryx.app/Contents/MacOS/Lunoryx --build-game build/mac-game.lunoryx build/GemTrail.app
+          build/macos/Amiryx.app/Contents/MacOS/Amiryx --mcp < /dev/null
+          otool -L build/macos/Amiryx.app/Contents/MacOS/Amiryx
+          build/macos/Amiryx.app/Contents/MacOS/Amiryx --create-example build/mac-game.lunoryx
+          build/macos/Amiryx.app/Contents/MacOS/Amiryx --build-game build/mac-game.lunoryx build/GemTrail.app
           build/GemTrail.app/Contents/MacOS/Game --verify-package
-          tar -czf 'build/macos-${{ matrix.architecture }}.tar.gz' -C build/macos Lunoryx.app
+          tar -czf 'build/macos-${{ matrix.architecture }}.tar.gz' -C build/macos Amiryx.app
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: lunoryx-macos-${{ matrix.architecture }}
+          name: amiryx-macos-${{ matrix.architecture }}
           path: build/macos-${{ matrix.architecture }}.tar.gz
 
   macos-universal:
@@ -330,24 +330,24 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          pattern: lunoryx-macos-*
+          pattern: amiryx-macos-*
           path: build/mac-artifacts
           merge-multiple: true
       - name: Merge both verified architectures and managed runtimes
         run: |
-          python3 tools/merge_macos.py build/mac-artifacts/macos-arm64.tar.gz build/mac-artifacts/macos-x86_64.tar.gz --output build/universal/Lunoryx.app
+          python3 tools/merge_macos.py build/mac-artifacts/macos-arm64.tar.gz build/mac-artifacts/macos-x86_64.tar.gz --output build/universal/Amiryx.app
           python3 tools/generate_sbom.py --root build/universal --output build/universal/SBOM.cdx.json
-          build/universal/Lunoryx.app/Contents/MacOS/Lunoryx --mcp < /dev/null
-          codesign --verify --deep --strict build/universal/Lunoryx.app
-          python3 tools/sign_release_macos.py build/universal/Lunoryx.app --report build/universal/BUILD-SIGNING.json
+          build/universal/Amiryx.app/Contents/MacOS/Amiryx --mcp < /dev/null
+          codesign --verify --deep --strict build/universal/Amiryx.app
+          python3 tools/sign_release_macos.py build/universal/Amiryx.app --report build/universal/BUILD-SIGNING.json
           python3 - <<'PYHASH'
           import hashlib
           from pathlib import Path
           root=Path('build/universal')
           (root/'SHA256SUMS.txt').write_text(''.join(hashlib.sha256(f.read_bytes()).hexdigest()+'  '+f.relative_to(root).as_posix()+'\n' for f in sorted(root.rglob('*')) if f.is_file()))
           PYHASH
-          ditto -c -k --keepParent build/universal build/Lunoryx-macos-universal.zip
+          ditto -c -k --keepParent build/universal build/Amiryx-macos-universal.zip
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: lunoryx-macos-universal
-          path: build/Lunoryx-macos-universal.zip
+          name: amiryx-macos-universal
+          path: build/Amiryx-macos-universal.zip

@@ -7,7 +7,7 @@
 | Jolt Physics 5.7.0 | `jrouwe/JoltPhysics`, `cf16769bb0ede9c45d57d06068ff0689e9702f5c` | MIT | Rigid bodies, контакты/констрейнты, формы, broad phase, ray/overlap и поддержка character controller |
 | ozz-animation 0.17.0 | `guillaumeblanc/ozz-animation`, `744eb9d99f606eda849acb0b1204f7a3dc20bca1` | MIT | Скелетные позы, sampling/blending, reference skinning и примитивы IK |
 
-Pins и upstream-лицензии проверены чтением метаданных GitHub. `Jolt/Jolt.cmake` явно требует C++17. Нативная интеграция Lunoryx, производительность, безопасность и совместимость платформ **ещё не проверены**.
+Pins и upstream-лицензии проверены чтением метаданных GitHub. `Jolt/Jolt.cmake` явно требует C++17. Нативная интеграция Amiryx, производительность, безопасность и совместимость платформ **ещё не проверены**.
 
 После одобрения:
 

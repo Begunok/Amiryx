@@ -13,7 +13,7 @@ Windows secrets:
 - `LUNORYX_WINDOWS_PFX_PASSWORD`: its nonempty password.
 - `LUNORYX_WINDOWS_TIMESTAMP_URL`: an HTTPS timestamp endpoint.
 
-The Windows job uses the installed SDK signtool, signs owned editor/worker binaries, verifies Authenticode policy, signer identity and timestamp, then removes imported certificate/key material. Microsoft/third-party binaries are not re-signed as Lunoryx. Temporary credential files are excluded from artifacts.
+The Windows job uses the installed SDK signtool, signs owned editor/worker binaries, verifies Authenticode policy, signer identity and timestamp, then removes imported certificate/key material. Microsoft/third-party binaries are not re-signed as Amiryx. Temporary credential files are excluded from artifacts.
 
 macOS secrets:
 

@@ -3,6 +3,7 @@
 #include "imgui_internal.h"
 #include "src/render/viewport_target.h"
 #include "src/editor/editor_docs.h"
+#include "src/editor/build_info.h"
 #include "src/editor/editor_guide_data.h"
 #include <array>
 #include <fstream>
@@ -116,6 +117,12 @@ static void StudioMenu() {
         if(ImGui::MenuItem("Run Active Script","F5")&&g_Studio.Scripts[g_Studio.ActiveScript].Open)RunStudioScript(size_t(g_Studio.ActiveScript));
         if(ImGui::MenuItem("Full Screen Editor","F11",&g_Studio.FullscreenCode)&&g_Studio.FullscreenCode)g_Studio.RequestDocument=g_Studio.ActiveScript;
         if(ImGui::MenuItem("Delete Active Script")){g_Studio.Scripts[g_Studio.ActiveScript].Allocated=false;g_Studio.Scripts[g_Studio.ActiveScript].Open=false;}
+        ImGui::EndMenu();
+    }
+    if(ImGui::BeginMenu("Help")) {
+        ImGui::TextDisabled("%s",StudioBuildInfo());
+        ImGui::Separator();
+        if(ImGui::MenuItem("Copy build info"))ImGui::SetClipboardText(StudioBuildInfo());
         ImGui::EndMenu();
     }
     ImGui::BeginDisabled(g_ModelBusy);
@@ -430,7 +437,7 @@ static void RenderDocs() {
     if(!g_Studio.ShowDocs)return;
     ImGui::SetNextWindowSize(ImVec2(980,640),ImGuiCond_FirstUseEver);
     if(ImGui::Begin("API Docs",&g_Studio.ShowDocs)) {
-        ImGui::TextColored(ImVec4(.4f,.88f,.84f,1),"LUNORYX  /  CREATOR HANDBOOK");
+        ImGui::TextColored(ImVec4(.4f,.88f,.84f,1),"AMIRYX  /  CREATOR HANDBOOK");
         ImGui::SameLine();ImGui::TextDisabled("%s",LUNORYX_VERSION);
         const char* languages[]={"English","Русский"};ImGui::SetNextItemWidth(145);ImGui::Combo("Language",&g_Preferences.DocsLanguage,languages,2);
         static int topic=0;static char search[128]="";static bool reference=false;

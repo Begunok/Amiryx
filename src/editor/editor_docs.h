@@ -10,7 +10,7 @@ Preview / Commit validates the draft, evaluates it in the background and saves t
 {"Rendering / performance",R"DOC(Settings > Render preset: Office uses direct colour and reduced 3D resolution; Balanced adds FXAA; Quality adds FXAA, LDR colour grading and directional PCF shadows. F8 cycles presets in editor and game. UI stays at window resolution. Effects are optional and cost GPU time. Initial settings keep full resolution with effects off.
 Cached mesh renderer batches by material, uses VBOs where supported and conservatively culls meshes outside the camera. Unsupported buffers use client arrays. Shader/shadow failures fall back to direct rendering. Quality shadows cover a bounded 25-unit region with a fixed sun, not HDR/full PBR.
 Sculpt has Inflate/Deflate, Smooth, Flatten, X symmetry, brush-radius feedback and updated smooth normals. Bake node results/apply modifiers first. Shift reverses Inflate.)DOC"},
-{"Getting started",R"DOC(LUNORYX STUDIO
+{"Getting started",R"DOC(AMIRYX STUDIO
 Scene tab: orbit with RMB, pan with MMB, zoom with the wheel.
 Q/W/E/R: Select/Move/Rotate/Scale. Drag gizmo axes or planes to transform objects.
 Local and Snap are in the Scene toolbar; Edit offers scene undo/redo (Ctrl+Z/Y).
@@ -127,7 +127,7 @@ play_sound(sound)
 stop_sound(sound)
 Audio window: volume, pitch, loop, autoplay, spatial position, preview/stop.
 
-MCP: start Lunoryx.exe --mcp from your MCP client (stdio transport).
+MCP: start Amiryx.exe --mcp from your MCP client (stdio transport).
 The process uses this original engine with a separate headless scene.
 Tools: scene_list, add_object, set_transform, remove_object, project_save,
 project_load, export_glb, run_lua, add_sound, undo_objects, redo_objects, mesh_operation.

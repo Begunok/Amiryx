@@ -1,7 +1,7 @@
 #pragma once
 // Upstream notice provenance: docs/licenses/Rust-PROVENANCE.txt.
 static const char kRustLicenses[] = R"RUST_LICENSES(
-Rust toolchain notices for Lunoryx experimental kernels
+Rust toolchain notices for Amiryx experimental kernels
 
 The allocation-free Rust static module is built with Rust 1.85.1. It uses
 core and compiler_builtins, without the full std runtime or Cargo dependencies.

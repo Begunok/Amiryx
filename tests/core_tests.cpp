@@ -1,9 +1,24 @@
+#include "src/editor/recent_filter.h"
+#include "src/editor/build_info.h"
+#include <string>
 #include "src/core/scene_tools.h"
 #include "src/editor/editor_transform.h"
 #include <cassert>
 #include <iostream>
 
 int main() {
+    assert(RecentPathMatches("/Games/Sky", ""));
+    assert(RecentPathMatches(R"(C:\Games\Sky)", "games/sKY"));
+    assert(RecentPathMatches("/Игры/Остров", "стр"));
+    assert(!RecentPathMatches("/Games/Sky", "sea"));
+    assert(!RecentPathMatches("", "abc"));
+    {
+        const std::string info=StudioBuildInfo();
+        bool matches=false;
+        for(const char* platform:{"Linux","Windows","macOS","Other"})
+            matches |= info==std::string(LUNORYX_WINDOW_TITLE "\nPlatform: ")+platform+"\nRenderer: OpenGL";
+        assert(matches);
+    }
     {
         GameObject object("Finite bounds");object.Vertices={0,0,0,1,1,1,2,2,2};
         Bounds bounds;assert(WorldBounds(object,bounds));

@@ -8,7 +8,7 @@ from pathlib import Path
 p = argparse.ArgumentParser()
 p.add_argument('arm64')
 p.add_argument('x64')
-p.add_argument('--output', default='build/universal/Lunoryx.app')
+p.add_argument('--output', default='build/universal/Amiryx.app')
 args = p.parse_args()
 staging = Path('build/macos-merge')
 for architecture, archive in [('arm', args.arm64), ('intel', args.x64)]:
@@ -16,11 +16,11 @@ for architecture, archive in [('arm', args.arm64), ('intel', args.x64)]:
     destination.mkdir(parents=True, exist_ok=False)
     with tarfile.open(archive) as bundle:
         bundle.extractall(destination, filter='data')
-arm, intel = staging/'arm/Lunoryx.app', staging/'intel/Lunoryx.app'
+arm, intel = staging/'arm/Amiryx.app', staging/'intel/Amiryx.app'
 app = Path(args.output)
 shutil.copytree(arm, app, symlinks=True)
 shutil.copytree(intel/'Contents/Resources/CSharp/x64', app/'Contents/Resources/CSharp/x64', symlinks=True)
-native = [Path('Contents/MacOS/Lunoryx')]
+native = [Path('Contents/MacOS/Amiryx')]
 native.extend(f.relative_to(arm) for f in (arm/'Contents/Frameworks').glob('*.dylib'))
 for relative in native:
     if not (intel/relative).exists():

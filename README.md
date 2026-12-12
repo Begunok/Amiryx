@@ -1,5 +1,5 @@
-<p align="center"><img src="assets/lunoryx-logo.png" width="112" alt="Lunoryx Studio" /></p>
-<h1 align="center">Lunoryx Studio</h1>
+<p align="center"><img src="assets/amiryx-logo.png" width="112" alt="Amiryx Studio" /></p>
+<h1 align="center">Amiryx Studio</h1>
 <p align="center"><a href="README.md">English</a> · <a href="README.ru.md">Русский</a></p>
 
 3D scene creation, modeling, animation, scripting and standalone games in one editor.
@@ -16,7 +16,7 @@ Version 1.3 adds project folders, C# and the Luaryx API. See the published relea
 
 1.3.1 fixes audio and GPU cleanup, invalid bounds, signed-zero dirty tracking, large-file offsets, Lua sound strings, and manual/macOS packaging validation. [Fix report](docs/validation/v1.3.1-fixes.md).
 
-1.4.0 development: [offline update register](docs/en/MAJOR-UPDATE.md), [external-key package authentication](docs/en/PACKAGE-AUTH.md). Planned P1/P2 features are tracked individually; this is not a claim that the major update is complete.
+1.4.0 development: [draft release notes](docs/release-notes-v1.4.0.md), [offline update register](docs/en/MAJOR-UPDATE.md), [external-key package authentication](docs/en/PACKAGE-AUTH.md). Planned P1/P2 features are tracked individually; this is not a claim that the major update is complete.
 
 ## Projects and scripts
 

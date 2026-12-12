@@ -1,3 +1,26 @@
-101 ICON "assets/lunoryx.ico"
+101 ICON "assets/amiryx.ico"
 
 1 24 "assets/windows.manifest"
+
+1 VERSIONINFO
+FILEVERSION 1,4,0,0
+PRODUCTVERSION 1,4,0,0
+FILEOS 0x40004
+FILETYPE 0x1
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "FileDescription", "Amiryx Studio\0"
+            VALUE "FileVersion", "1.4.0\0"
+            VALUE "ProductName", "Amiryx Studio\0"
+            VALUE "ProductVersion", "1.4.0\0"
+            VALUE "OriginalFilename", "Amiryx.exe\0"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0409, 1200
+    END
+END

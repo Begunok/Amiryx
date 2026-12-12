@@ -31,7 +31,7 @@ def is_system(path):
 
 def validate_dependencies(native, app, libraries, commands, executable_commands='', executable_path=None):
     native, app = Path(native).resolve(), Path(app).resolve()
-    executable = Path(executable_path).resolve() if executable_path else app / 'Contents/MacOS/Lunoryx'
+    executable = Path(executable_path).resolve() if executable_path else app / 'Contents/MacOS/Amiryx'
     rpaths, identity = load_paths(commands)
     main_rpaths, _ = load_paths(executable_commands)
 

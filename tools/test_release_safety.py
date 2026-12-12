@@ -47,8 +47,8 @@ class MacDependencies(unittest.TestCase):
     def setUp(self):
         self.folder=tempfile.TemporaryDirectory()
         self.addCleanup(self.folder.cleanup)
-        self.app=Path(self.folder.name)/'Lunoryx.app'
-        self.native=self.app/'Contents/MacOS/Lunoryx'
+        self.app=Path(self.folder.name)/'Amiryx.app'
+        self.native=self.app/'Contents/MacOS/Amiryx'
         self.library=self.app/'Contents/Frameworks/lib sample.dylib'
         for path in (self.native,self.library):path.parent.mkdir(parents=True,exist_ok=True);path.touch()
 

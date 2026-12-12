@@ -1,7 +1,7 @@
-LUNORYX STUDIO 1.2.2
+AMIRYX STUDIO 1.4.0
 
 WINDOWS X64
-Запустите Lunoryx.exe. Отдельные SDL/Lua/audio DLL и консоль не нужны.
+Запустите Amiryx.exe. Оставьте папку Runtime/ рядом с редактором для работы C#.
 Требуется OpenGL 2.1 compatibility с framebuffer objects.
 
 ПЕРВАЯ ИГРА

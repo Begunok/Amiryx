@@ -1,4 +1,4 @@
-name: Publish verified Lunoryx release
+name: Publish verified Amiryx release
 on:
   workflow_dispatch:
     inputs:
@@ -48,7 +48,7 @@ jobs:
           assert run['head_sha']==commit and run['status']=='completed' and run['conclusion']=='success'
           assert jobs and all(j['conclusion']=='success' for j in jobs)
           signing=os.environ.get('SIGNING_RUN','')
-          download=os.environ['SOURCE_RUN'];windows='lunoryx-windows-x64';macos='lunoryx-macos-universal'
+          download=os.environ['SOURCE_RUN'];windows='amiryx-windows-x64';macos='amiryx-macos-universal'
           if signing:
             assert re.fullmatch(r'[0-9]+',signing)
             get=lambda suffix:json.loads(subprocess.check_output(['gh','api',f'repos/{os.environ["GH_REPO"]}/{suffix}'],text=True))
@@ -75,7 +75,7 @@ jobs:
         run: |
           gh run download "$ARTIFACT_RUN" --name "$WINDOWS_ARTIFACT" --dir build/windows
           gh run download "$ARTIFACT_RUN" --name "$MACOS_ARTIFACT" --dir build/macos
-          gh run download "$SOURCE_RUN" --name lunoryx-verification --dir build/evidence
+          gh run download "$SOURCE_RUN" --name amiryx-verification --dir build/evidence
           python - <<'PYORIGIN'
           import json,os
           from pathlib import Path
@@ -87,12 +87,12 @@ jobs:
                   assert status['source_sha']==os.environ['RELEASE_SHA']
           PYORIGIN
           python tools/package_release.py --artifact-dir build/windows --output-dir build/release
-          cp build/macos/Lunoryx-macos-universal.zip build/release/
+          cp build/macos/Amiryx-macos-universal.zip build/release/
           cp build/evidence/Verification.mp4 build/release/
           python tools/build_release_report.py --run build/source-run.json --jobs build/source-jobs.json --evidence build/evidence --release-dir build/release --windows-signing build/windows/BUILD-SIGNING.json --macos-signing build/macos/BUILD-SIGNING.json
           python - <<'PYASSETS'
           from pathlib import Path
-          expected={'Lunoryx-windows-x64.zip','Lunoryx-macos-universal.zip','Verification.mp4','Audit-report.html'}
+          expected={'Amiryx-windows-x64.zip','Amiryx-macos-universal.zip','Verification.mp4','Audit-report.html'}
           assert {p.name for p in Path('build/release').iterdir() if p.is_file()}==expected
           assert all((Path('build/release')/n).stat().st_size>0 for n in expected)
           PYASSETS
@@ -101,23 +101,23 @@ jobs:
         uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be
         with:
           subject-path: |
-            build/release/Lunoryx-windows-x64.zip
-            build/release/Lunoryx-macos-universal.zip
+            build/release/Amiryx-windows-x64.zip
+            build/release/Amiryx-macos-universal.zip
             build/release/Verification.mp4
             build/release/Audit-report.html
       - name: Publish the four-file release
         if: steps.state.outputs.published != 'true'
         run: |
           if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            gh release create "$RELEASE_TAG" --target "$RELEASE_SHA" --title "Lunoryx Studio $RELEASE_TAG" --notes-file "docs/release-notes-$RELEASE_TAG.md" --draft
+            gh release create "$RELEASE_TAG" --target "$RELEASE_SHA" --title "Amiryx Studio $RELEASE_TAG" --notes-file "docs/release-notes-$RELEASE_TAG.md" --draft
           fi
-          gh release upload "$RELEASE_TAG" build/release/Lunoryx-windows-x64.zip build/release/Lunoryx-macos-universal.zip build/release/Verification.mp4 build/release/Audit-report.html --clobber
+          gh release upload "$RELEASE_TAG" build/release/Amiryx-windows-x64.zip build/release/Amiryx-macos-universal.zip build/release/Verification.mp4 build/release/Audit-report.html --clobber
           gh release view "$RELEASE_TAG" --json assets > build/release-assets.json
           python - <<'PYVERIFY'
           import json
           assets=json.load(open('build/release-assets.json'))['assets']
           assert len(assets)==4
-          assert {a['name'] for a in assets}=={'Lunoryx-windows-x64.zip','Lunoryx-macos-universal.zip','Verification.mp4','Audit-report.html'}
+          assert {a['name'] for a in assets}=={'Amiryx-windows-x64.zip','Amiryx-macos-universal.zip','Verification.mp4','Audit-report.html'}
           PYVERIFY
           gh release edit "$RELEASE_TAG" --draft=false --prerelease=false --latest=true
       - name: Verify publication

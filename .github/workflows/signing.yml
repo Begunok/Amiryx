@@ -44,7 +44,7 @@ jobs:
           ref: ${{ needs.source.outputs.sha }}
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          name: lunoryx-windows-x64
+          name: amiryx-windows-x64
           path: build/signed-windows
           run-id: ${{ inputs.source_run }}
           github-token: ${{ github.token }}
@@ -63,7 +63,7 @@ jobs:
           python -c "import json,os; from pathlib import Path; Path('build/signed-windows/SIGNING-PROVENANCE.json').write_text(json.dumps(dict(source_run=int(os.environ['SOURCE_RUN']),source_sha=os.environ['GITHUB_SHA'],signing_run=int(os.environ['GITHUB_RUN_ID']))))"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: lunoryx-windows-x64-signed
+          name: amiryx-windows-x64-signed
           path: build/signed-windows/
   macos:
     needs: source
@@ -75,11 +75,11 @@ jobs:
           ref: ${{ needs.source.outputs.sha }}
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          name: lunoryx-macos-universal
+          name: amiryx-macos-universal
           path: build/input
           run-id: ${{ inputs.source_run }}
           github-token: ${{ github.token }}
-      - run: ditto -x -k build/input/Lunoryx-macos-universal.zip build/mac-signing
+      - run: ditto -x -k build/input/Amiryx-macos-universal.zip build/mac-signing
       - name: Optional Developer ID, notarization and actual verification
         env:
           LUNORYX_MACOS_P12_BASE64: ${{ secrets.LUNORYX_MACOS_P12_BASE64 }}
@@ -88,7 +88,7 @@ jobs:
           LUNORYX_NOTARY_KEY_BASE64: ${{ secrets.LUNORYX_NOTARY_KEY_BASE64 }}
           LUNORYX_NOTARY_KEY_ID: ${{ secrets.LUNORYX_NOTARY_KEY_ID }}
           LUNORYX_NOTARY_ISSUER_ID: ${{ secrets.LUNORYX_NOTARY_ISSUER_ID }}
-        run: python3 tools/sign_release_macos.py build/mac-signing/universal/Lunoryx.app --report build/mac-signing/universal/BUILD-SIGNING.json
+        run: python3 tools/sign_release_macos.py build/mac-signing/universal/Amiryx.app --report build/mac-signing/universal/BUILD-SIGNING.json
       - name: Refresh inventory and hashes after signing and stapling
         env:
           SOURCE_RUN: ${{ inputs.source_run }}
@@ -108,8 +108,8 @@ jobs:
           (root/'SHA256SUMS.txt').write_text(''.join(hashlib.sha256(p.read_bytes()).hexdigest()+'  '+p.relative_to(root).as_posix()+'\n' for p in sorted(root.rglob('*')) if p.is_file()))
           for name in ['BUILD-SIGNING.json','SIGNING-PROVENANCE.json']:shutil.copy2(root/name,out/name)
           PY
-          ditto -c -k --keepParent build/mac-signing/universal build/signed-macos/Lunoryx-macos-universal.zip
+          ditto -c -k --keepParent build/mac-signing/universal build/signed-macos/Amiryx-macos-universal.zip
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: lunoryx-macos-universal-signed
+          name: amiryx-macos-universal-signed
           path: build/signed-macos/
