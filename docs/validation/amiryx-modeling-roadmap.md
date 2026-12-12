@@ -14,7 +14,7 @@ existing Amiryx editor style and project compatibility are retained.
 | 6 | Loop cut with preview | Cancel leaves the mesh unchanged; UV/material interpolation tested | Planned |
 | 7 | Knife with vertex snapping | Exact vertex/edge hits; invalid cuts rejected atomically | Planned |
 | 8 | Vertex and edge snap | World/local targets honor visibility; stable undo | Planned |
-| 9 | Proportional editing | Adjustable radius and falloff, with bounded selection and undo | Planned |
+| 9 | Proportional editing | Adjustable radius and falloff, with bounded selection and undo | Implemented for Move Elements; matrix pending |
 | 10 | Paint vertex colors | Bounded brush stroke, selection mask, linear RGB and export parity | Planned |
 
 For the first three tools, select a mesh, then open **Mesh Edit /

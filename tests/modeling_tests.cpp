@@ -57,6 +57,40 @@ static void TestInset() {
                before.FaceMaterials==bad.FaceMaterials && before.Seams==bad.Seams);
     }
 }
+static void TestProportionalMove() {
+    using Model::MoveFalloff;
+    StudioMesh original;
+    original.Positions={0,0,0, .25f,0,0, 1,0,0, 2,0,0, 0,0,0};
+    for (auto mode : {MoveFalloff::Off, MoveFalloff::Linear, MoveFalloff::Smooth}) {
+        auto mesh=original;
+        Model::MoveElements(mesh,{0,3},{0,1,0},mode,1.f);
+        assert(mesh.Positions[1]==1 && mesh.Positions[10]==1);
+        assert(mesh.Positions[4]==(mode==MoveFalloff::Off?0.f:mode==MoveFalloff::Linear?.75f:.84375f));
+        assert(mesh.Positions[7]==0 && mesh.Positions[13]==(mode==MoveFalloff::Off?0:1));
+    }
+    auto overlap=original;
+    Model::MoveElements(overlap,{0,3},{0,2,0},MoveFalloff::Linear,2.f);
+    assert(overlap.Positions[7]==1 && overlap.Positions[4]==1.75f);
+    const auto inf=std::numeric_limits<float>::infinity();
+    for (int kind=0;kind<7;++kind) {
+        auto mesh=original;
+        std::set<uint32_t> selection={0,3};
+        if(kind==0) selection.insert(5);
+        if(kind==1) mesh.Positions[10]=1e8f;
+        if(kind==2) {
+            mesh.Positions.resize(6000*3);
+            for(uint32_t i=0;i<3000;++i) selection.insert(i);
+        }
+        const auto before=mesh.Positions;
+        bool rejected=false;
+        try {
+            Model::MoveElements(mesh,selection,{0,kind==3?inf:100.f,0},MoveFalloff::Linear,
+                                kind==4?0.f:kind==5?10001.f:kind==6?inf:1.f);
+        } catch(const std::runtime_error&) { rejected=true; }
+        assert(rejected && before==mesh.Positions);
+    }
+    std::cout << "PASS: proportional move weights, exact default, atomic limits\n";
+}
 static void TestSelectedVertexColor() {
     StudioMesh m;
     m.Positions={0,0,0, 1,0,0, 0,1,0};
@@ -80,6 +114,7 @@ static void TestSelectedVertexColor() {
 }
 int main(){
     TestInset();
+    TestProportionalMove();
     TestSelectedVertexColor();
     GameObject cube("Cube");auto mesh=Model::FromObject(cube);Model::Polygonize(mesh);assert(mesh.Faces.size()==6);Model::ToObject(cube,mesh);assert(std::abs(Volume(cube)-1)<1e-6);
     auto original=cube;StudioModifier array;array.Type=StudioModifier::Array;array.Offset[0]=2;Model::AddModifier(cube,array);assert(cube.Faces.size()==12&&cube.BaseMesh.Faces.size()==6);Model::ApplyModifiers(cube);assert(cube.Modifiers.empty());

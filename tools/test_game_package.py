@@ -29,10 +29,38 @@ with tempfile.TemporaryDirectory(prefix='Lunoryx ') as root:
     game = directory / ('GemTrail.exe' if os.name == 'nt' else 'GemTrail')
     subprocess.run([engine, '--create-example', project], check=True, timeout=60)
     document = json.loads(project.read_text(encoding='utf-8'))
-    # Run a schema-4-only curve in the authenticated game. Identical endpoint
-    # poses keep the level's floor stationary while the sampler advances.
-    animated=document['objects'][0];clip=animated['animation'];clip['autoplay']=True
-    clip['keys']=[dict(time=time,position=animated['position'],rotation=animated['rotation'],scale=animated['scale'],color=animated['color'],easing=curve) for time,curve in [(0,9),(clip['duration'],0)]]
+    # Probe the shipping animation sampler without moving any gameplay mesh.
+    # Use a non-colliding invisible object and compare a real intermediate
+    # position to sine easing. Identical poses could not distinguish linear.
+    animated=dict(document['objects'][0])
+    animated.update(id=max(o['id'] for o in document['objects'])+1,
+                    name='Packed easing probe',visible=False,solid=False,
+                    dynamic=False,position=[0,0,0],materials=[])
+    clip=dict(duration=1.0,speed=1.0,loop=False,autoplay=True,keys=[])
+    clip['keys']=[dict(time=time,position=[x,0,0],rotation=animated['rotation'],
+                       scale=animated['scale'],color=animated['color'],easing=curve)
+                  for time,x,curve in [(0,0,9),(1,8,0)]]
+    animated['animation']=clip
+    document['objects'].append(animated)
+    document['scripts'][0]['code'] += """
+local curve_probe = find_object('Packed easing probe')
+assert(curve_probe >= 0, 'Packed easing probe missing')
+local curve_time = 0
+local curve_checked = false
+local curve_previous_update = on_update
+function on_update(dt)
+    -- Lua runs just before the current animation step, so the position
+    -- here reflects accumulated time from preceding frames.
+    if not curve_checked and curve_time >= 0.25 then
+        local x = get_position(curve_probe)
+        local expected = 4 * (1 - math.cos(math.pi * math.min(curve_time, 1)))
+        assert(math.abs(x - expected) < 0.002, 'Packaged sine easing sample mismatch')
+        curve_checked = true
+    end
+    curve_time = curve_time + dt
+    if curve_previous_update then curve_previous_update(dt) end
+end
+"""
     if managed:
         document['scripts'][0]['code'] += "\nlocal previous_update=on_update\nlocal managed_ready=false\nfunction on_message(name,value)\n if name=='packaged_csharp' and tonumber(value)==42 then managed_ready=true end\nend\nfunction on_update(dt)\n assert(managed_ready,'Packaged C# worker/message missing')\n if previous_update then previous_update(dt) end\nend\n"
         document['scripts'].append(dict(name='Packaged.cs',code='using Luaryx; public class Packaged:Script { public override void OnStart(){Scene.Emit("packaged_csharp",42);} }',language=1,module=False,open=False))

@@ -83,6 +83,52 @@ inline void FillVertexColors(StudioMesh &m, const std::set<uint32_t> &selection,
   for (auto v : selection)
     std::copy(rgb.begin(), rgb.end(), m.Colors.begin() + size_t(v) * 3);
 }
+enum class MoveFalloff { Off, Linear, Smooth };
+inline void MoveElements(StudioMesh &mesh, const std::set<uint32_t> &selected,
+                         const std::array<float, 3> &delta, MoveFalloff mode,
+                         float radius) {
+  Check(mesh);
+  const size_t count = mesh.Positions.size() / 3;
+  if (selected.empty() || *selected.rbegin() >= count)
+    throw std::runtime_error("Select valid vertices to move");
+  for (float value : delta)
+    if (!std::isfinite(value)) throw std::runtime_error("Invalid element offset");
+  if (mode != MoveFalloff::Off) {
+    if (!std::isfinite(radius) || radius < .0001f || radius > 10000.f)
+      throw std::runtime_error("Proportional radius must be 0.0001 to 10000");
+    if (count - selected.size() > 8000000 / selected.size())
+      throw std::runtime_error("Proportional move exceeds 8 million distance checks");
+  }
+  // Frozen local coordinates, nearest selected vertex, no cumulative influence.
+  // Stage all output so an invalid last vertex cannot leave earlier edits behind.
+  auto next = mesh.Positions;
+  for (size_t i = 0; i < count; ++i) {
+    float weight = 1.f;
+    if (!selected.count(uint32_t(i))) {
+      if (mode == MoveFalloff::Off) continue;
+      const double limit = double(radius) * radius;
+      double nearest = limit;
+      for (auto v : selected) {
+        double squared = 0;
+        for (size_t k = 0; k < 3; ++k) {
+          const double d = double(mesh.Positions[i*3+k]) - mesh.Positions[size_t(v)*3+k];
+          squared += d*d;
+        }
+        nearest = std::min(nearest, squared);
+      }
+      if (nearest >= limit) continue;
+      const double t = 1. - std::sqrt(nearest) / radius;
+      weight = float(mode == MoveFalloff::Smooth ? t*t*(3.-2.*t) : t);
+    }
+    for (size_t k = 0; k < 3; ++k) {
+      auto &x = next[i*3+k];
+      x += delta[k] * weight;
+      if (!std::isfinite(x) || std::abs(x) > 1e8f)
+        throw std::runtime_error("Move exceeds mesh coordinate limits");
+    }
+  }
+  mesh.Positions.swap(next);
+}
 inline void Triangulate(StudioMesh &m) {
   m.Indices.clear();
   size_t work=0;
