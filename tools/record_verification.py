@@ -58,7 +58,7 @@ with tempfile.TemporaryDirectory(prefix='lunoryx-video-') as directory:
         if not (project/'project.lunoryx').exists():raise RuntimeError('Project creation failed')
         # Open the normal Lua entry and register a receiver before running C#.
         click(370,91);click(430,240);xd('keydown','ctrl','a');time.sleep(.05);xd('keyup','a','ctrl');time.sleep(.7)
-        type_code('function on_message(name, value)\nprint("Lua received " .. name .. ": " .. value)\nend\nlocal cube=luaryx.find("ManagedCube")\nif cube then cube:property("fromLua",42); print("Lua sees stable entity ID",cube.id) end\n')
+        type_code('function on_message(name, value)\nprint("Lua received " .. name .. ": " .. value)\nend\nlocal cube=amiryx.find("ManagedCube")\nif cube then cube:property("fromLua",42); print("Lua sees stable entity ID",cube.id) end\n')
         click(280,119);time.sleep(1)
         # Explorer -> create a real C# script, then edit and compile it.
         click(w-260,155);click(w-205,213);time.sleep(1)
@@ -73,7 +73,7 @@ with tempfile.TemporaryDirectory(prefix='lunoryx-video-') as directory:
         cube=next(o for o in saved['objects'] if o['name']=='ManagedCube')
         assert cube['properties']['fromLua']['number']==42
         assert any(d.get('language')==1 for d in saved['scripts'])
-        assert (project/'scripts/Main.luaryx').exists() and (project/'scripts/Script2.cs').exists()
+        assert (project/'scripts/Main.amiryx').exists() and (project/'scripts/Script2.cs').exists()
         # Show the scene created by the real script, then Play/Stop and save.
         click(272,91);time.sleep(2);click(990,11);time.sleep(3);click(990,11);time.sleep(1)
         click(230,11);time.sleep(2)
