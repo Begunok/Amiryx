@@ -399,6 +399,104 @@ int main() {
         std::cout << "PASS: proportional move, single undo/redo, mode " << mode << '\n';
     }
     {
+        const char* path="tests/brush-roundtrip.lunoryx";
+        const char* glb="tests/brush-roundtrip.glb";
+        InitializeStudio();
+        g_Objects={GameObject("Brush")};
+        auto &object=g_Objects[0];
+        object.Selected=true;
+        object.Scale[0]=3;
+        g_SelectedObjectIndex=0;
+        g_Modeling=ModelingState();
+        g_Modeling.Edit=true;
+        g_Modeling.Object=object.Id;
+        g_Modeling.Selected={0,1,2};
+        g_Modeling.VertexColor={0,.5f,1};
+        g_Modeling.BrushRadius=2.f;
+        g_Modeling.BrushStrength=.5f;
+        StudioMesh surface;
+        surface.Positions={0,0,0, 1,0,0, 2,0,0, 0,1,0, 1,1,0, 2,1,0};
+        surface.Faces={{0,1,4,3},{1,2,5,4}};
+        Model::SetEditable(object,surface);
+        g_ObjectHistory.Clear();
+        QueueVertexStamp(3);
+        assert(!g_ModelBusy);
+        const float target[3]={0,0,0};
+        ImGui::CreateContext();
+        auto &io=ImGui::GetIO();
+        io.IniFilename=nullptr;
+        io.DisplaySize={800,600};
+        io.ConfigInputTrickleEventQueue=false;
+        unsigned char *pixels=nullptr;
+        int w=0,h=0;
+        io.Fonts->GetTexDataAsRGBA32(&pixels,&w,&h);
+        g_Studio.SceneMin={0,0};
+        g_Studio.SceneSize=io.DisplaySize;
+        g_Studio.SceneHovered=true;
+        g_Selection.Tool=0;
+        const bool oldXRay=g_Selection.XRay;
+        io.AddKeyEvent(ImGuiKey_P,true);
+        for (int step=0;step<3;++step) {
+            g_Selection.XRay=step>0;
+            io.AddMousePosEvent(400,300);
+            io.AddMouseButtonEvent(0,step!=1);
+            ImGui::NewFrame();
+            ImGui::Begin("Vertex stamp viewport");
+            DrawModelSelection(16,0,0,target);
+            ImGui::End();
+            ImGui::EndFrame();
+            assert(g_ModelBusy==(step==2));
+        }
+        g_ModelJob.wait(); PollModelJob();
+        assert((g_Modeling.Selected==std::set<uint32_t>{0,1,2}));
+        const auto first=g_Objects[0].VertexColors;
+        assert(first.size()==18 && first[0]==.5f && first[1]==.75f);
+        assert(first[3]==.75f && first[4]==.875f);
+        // Holding the mouse button does not repeat the stamp. Release and
+        // press again, without rebuilding the mask, for a second undo step.
+        for (int step=0;step<3;++step) {
+            io.AddMouseButtonEvent(0,step!=1);
+            ImGui::NewFrame();
+            ImGui::Begin("Vertex stamp viewport");
+            DrawModelSelection(16,0,0,target);
+            ImGui::End();
+            ImGui::EndFrame();
+            assert(g_ModelBusy==(step==2));
+        }
+        g_Selection.XRay=oldXRay;
+        ImGui::DestroyContext();
+        g_ModelJob.wait(); PollModelJob();
+        assert((g_Modeling.Selected==std::set<uint32_t>{0,1,2}));
+        const auto painted=Model::Editable(g_Objects[0]);
+        assert(painted.Positions==surface.Positions && painted.Faces==surface.Faces);
+        assert(painted.Colors.size()==18 && painted.Colors[0]==.25f && painted.Colors[1]==.625f);
+        assert(painted.Colors[3]==.5625f && painted.Colors[4]==.78125f);
+        for(size_t i=6;i<painted.Colors.size();++i) assert(painted.Colors[i]==1.f);
+        assert(g_ObjectHistory.Undo(g_Objects) && g_Objects[0].VertexColors==first);
+        assert(g_ObjectHistory.Undo(g_Objects) && g_Objects[0].VertexColors.empty());
+        assert(!g_ObjectHistory.Undo(g_Objects));
+        assert(g_ObjectHistory.Redo(g_Objects) && g_Objects[0].VertexColors==first);
+        assert(g_ObjectHistory.Redo(g_Objects) && g_Objects[0].VertexColors==painted.Colors);
+        assert(SaveStudioProject(path));
+        g_Objects.clear();
+        assert(LoadStudioProject(path) && g_Objects[0].VertexColors==painted.Colors);
+        assert(ExportGLB(glb));
+        tinygltf::TinyGLTF reader; tinygltf::Model model; std::string err,warn;
+        assert(reader.LoadBinaryFromFile(&model,&err,&warn,glb));
+        auto index=model.meshes.at(0).primitives.at(0).attributes.at("COLOR_0");
+        const auto &accessor=model.accessors.at(index);
+        const auto &view=model.bufferViews.at(accessor.bufferView);
+        const auto &data=model.buffers.at(view.buffer).data;
+        const auto start=view.byteOffset+accessor.byteOffset;
+        assert(accessor.componentType==TINYGLTF_COMPONENT_TYPE_FLOAT &&
+               accessor.type==TINYGLTF_TYPE_VEC3 && accessor.count==6);
+        assert(start+painted.Colors.size()*sizeof(float)<=data.size());
+        assert(!std::memcmp(data.data()+start,painted.Colors.data(),painted.Colors.size()*sizeof(float)));
+        std::remove(path); std::remove(glb);
+        g_Modeling=ModelingState();
+        std::cout << "PASS: P-click vertex stamp, mask, undo/redo, native reopen and exact GLB COLOR_0\n";
+    }
+    {
         const char* path = "tests/vertex-colors-roundtrip.lunoryx";
         InitializeStudio();
         g_Objects = {GameObject("Color fill")};

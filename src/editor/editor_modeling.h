@@ -6,6 +6,8 @@ struct ModelingState {
   bool Edit = false;
   int Mode = 0;
   uint64_t Object = 0;
+  std::array<float,3> VertexColor = {{1.f,.2f,.1f}};
+  float BrushRadius = 1.f, BrushStrength = .5f;
   std::set<uint32_t> Selected;
   std::vector<std::pair<uint32_t, uint32_t>> Edges;
 };
@@ -13,6 +15,7 @@ static ModelingState g_Modeling;
 struct ModelingResult {
   std::vector<GameObject> Objects;
   std::string Error, Report;
+  bool PreserveSelection = false;
 };
 static thread_local std::string g_ModelWorkerReport;
 static std::future<ModelingResult> g_ModelJob;
@@ -25,15 +28,17 @@ struct ModifierDraft {
 static ModifierDraft g_ModifierDraft;
 static uint64_t g_ModelInputHash = 0;
 static void
-QueueModelJob(const std::function<void(std::vector<GameObject> &)> &operation) {
+QueueModelJob(const std::function<void(std::vector<GameObject> &)> &operation,
+              bool preserveSelection = false) {
   if (g_ModelBusy || g_PhysicsRunning)
     return;
   g_ObjectHistory.Capture(g_Objects);
   g_ModelInputHash = StudioSceneFingerprint(g_Objects);
   auto snapshot = g_Objects;
   g_ModelBusy = true;
-  g_ModelJob = std::async(std::launch::async, [snapshot, operation]() mutable {
+  g_ModelJob = std::async(std::launch::async, [snapshot, operation, preserveSelection]() mutable {
     ModelingResult r;
+    r.PreserveSelection = preserveSelection;
     try {
       g_ModelWorkerReport.clear();
       operation(snapshot);
@@ -66,12 +71,13 @@ static void PollModelJob() {
   for (size_t i = 0; i < g_Objects.size(); ++i)
     if (g_Objects[i].Selected)
       g_SelectedObjectIndex = int(i);
-  g_Modeling.Selected.clear();
+  if (!result.PreserveSelection) g_Modeling.Selected.clear();
   g_ObjectHistory.Capture(g_Objects);
   AppendConsole("Modeling operation completed.\n");
 }
 static void
-QueueSelectedMesh(const std::function<void(GameObject &)> &operation) {
+QueueSelectedMesh(const std::function<void(GameObject &)> &operation,
+                  bool preserveSelection = false) {
   int i = g_SelectedObjectIndex;
   if (i < 0 || size_t(i) >= g_Objects.size())
     return;
@@ -83,7 +89,7 @@ QueueSelectedMesh(const std::function<void(GameObject &)> &operation) {
         return;
       }
     throw std::runtime_error("Selected object no longer exists");
-  });
+  }, preserveSelection);
 }
 static void QueueInsetSelectedFaces(float width, bool region = false) {
   if (!g_Modeling.Edit || g_Modeling.Mode != 2 || g_Modeling.Selected.empty() ||
@@ -126,6 +132,23 @@ static void QueueFillSelectedVertexColors(const std::array<float, 3> &rgb) {
     Model::FillVertexColors(mesh, vertices, rgb);
     Model::SetEditable(o, std::move(mesh));
   });
+}
+static void QueueVertexStamp(uint32_t center) {
+  if (!g_Modeling.Edit || g_Modeling.Mode != 0 || !g_Modeling.Selected.count(center) ||
+      g_ModelBusy || g_PhysicsRunning || g_AnimationPreview || g_SelectedObjectIndex < 0 ||
+      size_t(g_SelectedObjectIndex) >= g_Objects.size()) return;
+  const auto &o = g_Objects[size_t(g_SelectedObjectIndex)];
+  if (!o.Visible || !o.GeometryNodes.empty() || !o.Modifiers.empty() ||
+      o.Id != g_Modeling.Object || o.Vertices.empty()) return;
+  const auto mask = g_Modeling.Selected;
+  const auto rgb = g_Modeling.VertexColor;
+  const float radius = g_Modeling.BrushRadius, strength = g_Modeling.BrushStrength;
+  QueueSelectedMesh([mask,center,rgb,radius,strength](GameObject &object) {
+    auto mesh = Model::Editable(object);
+    Model::StampVertexColors(mesh,mask,center,rgb,radius,strength);
+    // Color only: keep normals, topology and the mask for subsequent clicks.
+    object.VertexColors = std::move(mesh.Colors);
+  }, true);
 }
 static void QueueMoveElements(const std::array<float, 3> &delta,
                               Model::MoveFalloff mode, float radius) {
@@ -236,15 +259,21 @@ static void RenderModelTools() {
         SelectMeshBoundaryEdges();
       if (ImGui::IsItemHovered())
         ImGui::SetTooltip("Find edges used by exactly one face. Interior and nonmanifold edges are not selected.");
-      static float vertexColor[3] = {1.f, .2f, .1f};
-      ImGui::ColorEdit3("Vertex color (linear RGB)", vertexColor,
+      ImGui::ColorEdit3("Vertex color (linear RGB)", g_Modeling.VertexColor.data(),
                         ImGuiColorEditFlags_Float | ImGuiColorEditFlags_DisplayRGB);
       ImGui::BeginDisabled(g_Modeling.Selected.empty() || g_AnimationPreview);
       if (ImGui::Button("Fill selected vertices"))
-        QueueFillSelectedVertexColors({vertexColor[0], vertexColor[1], vertexColor[2]});
+        QueueFillSelectedVertexColors(g_Modeling.VertexColor);
       ImGui::EndDisabled();
       if (ImGui::IsItemHovered())
         ImGui::SetTooltip("Apply a color multiplier to the selected vertices, edge endpoints, or face corners.");
+      if (g_Modeling.Mode == 0) {
+        ImGui::DragFloat("Brush radius (local)", &g_Modeling.BrushRadius, .01f,
+                         .0001f, 10000.f, "%.4f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SliderFloat("Brush strength", &g_Modeling.BrushStrength,
+                           .001f, 1.f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::TextWrapped("Point tool: hold P and click a selected vertex for one paint stamp. Only selected vertices within the radius change. Requires a visible mesh without modifiers.");
+      }
       static float offset[3] = {0, .1f, 0}, extrude = .25f, inset = .1f, weld = .001f;
       ImGui::DragFloat3("Element offset", offset, .01f);
       static int falloff = 0;
@@ -462,6 +491,11 @@ static void DrawModelSelection(float distance, float pitch, float yaw,
       g_Studio.SceneHovered && !ImGui::GetIO().WantTextInput &&
       !ImGui::IsMouseDown(1) && ImGui::IsKeyDown(ImGuiKey_V) &&
       !g_Modeling.Selected.empty() && !ImGuizmo::IsUsing();
+  const bool painting = !snapping && g_Selection.Tool == 0 && g_Modeling.Mode == 0 &&
+      !g_ModelBusy && !g_AnimationPreview && o.Visible && o.Modifiers.empty() &&
+      !o.Vertices.empty() && g_Studio.SceneHovered && !ImGui::GetIO().WantTextInput &&
+      !ImGui::IsMouseDown(1) && ImGui::IsKeyDown(ImGuiKey_P) &&
+      !g_Modeling.Selected.empty() && !ImGuizmo::IsUsing();
   const auto moving = snapping ? SelectedModelVertices(m) : std::set<uint32_t>{};
   ImVec2 snapScreen;
   uint32_t nearest = 0;
@@ -509,6 +543,9 @@ static void DrawModelSelection(float distance, float pitch, float yaw,
           (!g_Selection.XRay && depth.empty()) ||
           !StudioProjectPoint(clip,p,0,0,1,1).Valid) d = 144;
     }
+    if (painting && (!g_Modeling.Selected.count(i) ||
+                     (!g_Selection.XRay && depth.empty()) ||
+                     !StudioProjectPoint(clip,p,0,0,1,1).Valid)) d = 144;
     if (d < best) {
       snapScreen = q;
       best = d;
@@ -527,7 +564,13 @@ static void DrawModelSelection(float distance, float pitch, float yaw,
   }
   if (snapping && found)
     draw->AddCircle(snapScreen, 8.f, IM_COL32(70, 255, 110, 255), 20, 2.f);
+  if (painting && found)
+    draw->AddCircle(snapScreen, 8.f, IM_COL32(255, 115, 210, 255), 20, 2.f);
   draw->PopClipRect();
+  if (painting) {
+    if (found && ImGui::IsMouseClicked(0)) QueueVertexStamp(nearest);
+    return;
+  }
   if (snapping) {
     if (found && ImGui::IsMouseClicked(0)) {
       const auto edge = g_Modeling.Mode == 1 ? g_Modeling.Edges[nearest]

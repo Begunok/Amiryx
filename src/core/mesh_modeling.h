@@ -83,6 +83,37 @@ inline void FillVertexColors(StudioMesh &m, const std::set<uint32_t> &selection,
   for (auto v : selection)
     std::copy(rgb.begin(), rgb.end(), m.Colors.begin() + size_t(v) * 3);
 }
+// One local-space linear RGB stamp. Distance is measured from the selected
+// center vertex, not along edges; every masked vertex is visited only once.
+inline void StampVertexColors(StudioMesh &mesh, const std::set<uint32_t> &mask,
+                              uint32_t center, const std::array<float,3> &rgb,
+                              float radius, float strength) {
+  Check(mesh);
+  if (!mask.count(center) || *mask.rbegin() >= mesh.Positions.size()/3)
+    throw std::runtime_error("Choose a brush center in the vertex mask");
+  if (!std::isfinite(radius) || radius < .0001f || radius > 10000.f ||
+      !std::isfinite(strength) || strength <= 0.f || strength > 1.f)
+    throw std::runtime_error("Invalid brush radius or strength");
+  for (float channel : rgb)
+    if (!std::isfinite(channel) || channel < 0.f || channel > 1.f)
+      throw std::runtime_error("Brush requires linear RGB within 0..1");
+  // No changes until all inputs have passed validation.
+  if (mesh.Colors.empty()) mesh.Colors.assign(mesh.Positions.size(),1.f);
+  for (auto vertex : mask) {
+    double squared = 0;
+    for (size_t k=0;k<3;++k) {
+      const double d = double(mesh.Positions[size_t(vertex)*3+k]) -
+                       mesh.Positions[size_t(center)*3+k];
+      squared += d*d;
+    }
+    if (squared >= double(radius)*radius) continue;
+    const double weight = strength * (1. - std::sqrt(squared)/radius);
+    for (size_t k=0;k<3;++k) {
+      auto &channel = mesh.Colors[size_t(vertex)*3+k];
+      channel = float((1.-weight)*channel + weight*rgb[k]);
+    }
+  }
+}
 enum class MoveFalloff { Off, Linear, Smooth };
 inline void MoveElements(StudioMesh &mesh, const std::set<uint32_t> &selected,
                          const std::array<float, 3> &delta, MoveFalloff mode,

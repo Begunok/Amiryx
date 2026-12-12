@@ -15,7 +15,7 @@ existing Amiryx editor style and project compatibility are retained.
 | 7 | Knife with vertex snapping | Exact vertex/edge hits; invalid cuts rejected atomically | Planned |
 | 8 | Vertex and edge snap | World/local targets honor visibility; stable undo | [Same-mesh vertex and edge midpoint](mesh-snap.md); depth and matrix validation pending |
 | 9 | Proportional editing | Adjustable radius and falloff, with bounded selection and undo | Implemented for Move Elements; matrix pending |
-| 10 | Paint vertex colors | Bounded brush stroke, selection mask, linear RGB and export parity | Planned |
+| 10 | Paint vertex colors | Bounded brush stroke, selection mask, linear RGB and export parity | [Single-click stamp](vertex-paint-stamp.md) tested on Linux; continuous strokes and matrix pending |
 
 For the first three tools, select a mesh, then open **Mesh Edit /
 Modifiers → Edit mesh**. Invert is relative to the current geometry
