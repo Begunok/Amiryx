@@ -45,11 +45,11 @@ def play(game, env, private, slot, expected):
         if child.poll() is None:
             child.terminate()
             try:
-                child.wait(timeout=10)
-            except subprocess.TimeoutExpired:
+                child.wait(timeout=30)
+            except subprocess.TimeoutExpired as error:
                 child.kill()
-                child.wait()
-                raise
+                child.wait(timeout=10)
+                raise RuntimeError(f"{game.name} did not stop after SIGTERM") from error
     if child.returncode not in (0, -signal.SIGTERM):
         raise RuntimeError(f"Unexpected player exit: {child.returncode}")
 
@@ -71,6 +71,9 @@ def run(editor):
         project = root / "example.lunoryx"
         subprocess.run([editor, "--create-example", project], check=True, env=env, timeout=30)
         doc = json.loads(project.read_text(encoding="utf-8"))
+        # This test checks persistence, not full-screen rendering. Keep the
+        # production player window small so slow macOS CI can process SIGTERM.
+        doc["game"].update(window_mode=0, width=320, height=240)
         doc["scripts"][0]["code"] = r"""
 local bytes, why = amiryx.load_slot(3)
 assert(bytes or why == 'unavailable')
