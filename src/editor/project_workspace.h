@@ -45,34 +45,90 @@ static bool CreateProjectFolder(const std::string& name,const std::string& folde
 }
 static bool OpenProjectFolder(const std::string& folder){try{auto root=CanonicalAssetPath(folder);auto manifest=ConfinedAssetPath("project.lunoryx",root);if(!LoadStudioProject(manifest))return false;g_ProjectDirectory=root;if(g_ProjectName.empty())g_ProjectName=ProjectFS::path(ProjectNativePath(root)).filename().u8string();g_ShowProjectPicker=false;RememberProject();return true;}catch(const std::exception& error){AppendConsole(std::string("Open project: ")+error.what()+"\n");return false;}}
 static std::string ChooseProjectDirectory(){return ChooseNativePath(false,true);}
-static void RenderProjectLauncher(){
+static void RenderProjectLauncher(float topBar){
   if(g_PlayerMode)return;
   if(!g_ShowProjectPicker)return;
-  auto viewport=ImGui::GetMainViewport();ImGui::SetNextWindowPos(viewport->WorkPos);ImGui::SetNextWindowSize(viewport->WorkSize);ImGui::Begin("Projects",nullptr,ImGuiWindowFlags_NoDecoration|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoResize|ImGuiWindowFlags_NoDocking);
-  ImGui::SetCursorPos(ImVec2(std::max(24.f,(viewport->WorkSize.x-760)*.5f),std::max(24.f,(viewport->WorkSize.y-510)*.5f)));ImGui::BeginChild("Project home",ImVec2(760,510),ImGuiChildFlags_Borders);if(g_LogoTexture){ImGui::Image(ImTextureID(g_LogoTexture),ImVec2(56,56));ImGui::SameLine();}ImGui::TextUnformatted(LUNORYX_NAME " Studio\nProjects / Проекты");ImGui::SeparatorText("Create a project / Создать проект");
-  static char name[129]="My Project",folder[2048]="";ImGui::InputText("Name / Имя",name,sizeof(name));ImGui::InputText("Folder / Папка",folder,sizeof(folder));ImGui::SameLine();if(ImGui::Button("Browse...")){auto chosen=ChooseProjectDirectory();if(!chosen.empty())std::snprintf(folder,sizeof(folder),"%s",chosen.c_str());}
-  if(ImGui::Button("Create project")){if(folder[0])CreateProjectFolder(name,folder);else AppendConsole("Choose the project folder first.\n");}ImGui::SameLine();if(ImGui::Button("Open folder")){auto chosen=folder[0]?std::string(folder):ChooseProjectDirectory();if(!chosen.empty())OpenProjectFolder(chosen);}
-  if(ImGui::Button("Sky Steps / Создать платформер")){
-    if(folder[0])CreateProjectFolder(name,folder,true);
-    else AppendConsole("Choose an empty project folder first. / Выберите пустую папку.\n");
+  auto viewport=ImGui::GetMainViewport();ImGui::SetNextWindowPos(ImVec2(viewport->WorkPos.x,viewport->WorkPos.y+topBar));ImGui::SetNextWindowSize(ImVec2(viewport->WorkSize.x,std::max(1.f,viewport->WorkSize.y-topBar)));ImGui::Begin("Projects",nullptr,ImGuiWindowFlags_NoDecoration|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoResize|ImGuiWindowFlags_NoDocking);
+  const float cardWidth=std::min(760.f,std::max(1.f,viewport->WorkSize.x-48.f));
+  const float cardHeight=std::min(510.f,std::max(1.f,viewport->WorkSize.y-topBar-48.f));
+  ImGui::SetCursorPos(ImVec2(std::max(24.f,(viewport->WorkSize.x-cardWidth)*.5f),std::max(24.f,(viewport->WorkSize.y-cardHeight)*.5f-topBar)));
+  ImGui::BeginChild("Project home",ImVec2(cardWidth,cardHeight),ImGuiChildFlags_Borders);
+  const char* subtitle=g_Preferences.InterfaceLanguage<0?"Projects / Проекты":UiText("Projects","Проекты");
+  if(g_LogoTexture) {
+    const float top=ImGui::GetCursorPosY();
+    constexpr float logoSize=56.f;
+    ImGui::Image(ImTextureID(g_LogoTexture),ImVec2(logoSize,logoSize));
+    ImGui::SameLine();
+    const float textHeight=ImGui::GetTextLineHeight()+ImGui::GetTextLineHeightWithSpacing();
+    ImGui::SetCursorPosY(top+std::max(0.f,(logoSize-textHeight)*.5f));
+  }
+  ImGui::BeginGroup();
+  ImGui::TextUnformatted(LUNORYX_NAME " Studio");
+  ImGui::TextUnformatted(subtitle);
+  ImGui::EndGroup();
+  auto selectLanguage=[](int language) {
+    if(!ChooseInterfaceLanguage(language))
+      AppendConsole(UiText("Language changed for this session; settings could not be saved.\n",
+                           "Язык изменён на этот сеанс: не удалось сохранить настройки.\n"));
+  };
+  if(g_Preferences.InterfaceLanguage<0) {
+    ImGui::SeparatorText("Language / Язык");
+    ImGui::TextWrapped("Choose your language. You can change it later.\nВыберите язык. Позже его можно изменить.");
+    if(ImGui::Button("English",ImVec2(120,0)))selectLanguage(0);
+    ImGui::SameLine();
+    if(ImGui::Button("Русский",ImVec2(120,0)))selectLanguage(1);
+    ImGui::EndChild();ImGui::End();return;
+  }
+  ImGui::SeparatorText(UiText("Create a project","Создать проект"));
+  static char name[129]="My Project",folder[2048]="";
+  ImGui::InputText(UiText("Name###ProjectName","Имя###ProjectName"),name,sizeof(name));
+  ImGui::InputText(UiText("Folder###ProjectFolder","Папка###ProjectFolder"),folder,sizeof(folder));
+  ImGui::SameLine();
+  if(ImGui::Button(UiText("Browse...","Обзор..."))) {
+    auto chosen=ChooseProjectDirectory();
+    if(!chosen.empty())std::snprintf(folder,sizeof(folder),"%s",chosen.c_str());
+  }
+  if(ImGui::Button(UiText("Create project","Создать проект"))) {
+    if(folder[0])CreateProjectFolder(name,folder);
+    else AppendConsole(UiText("Choose the project folder first.\n","Сначала выберите папку проекта.\n"));
   }
   ImGui::SameLine();
-  ImGui::TextDisabled("Offline | WASD + Space | R: restart / заново");
-  ImGui::SeparatorText("Recent projects / Недавние");
-  static char query[256]{};
-  ImGui::InputTextWithHint("##recent-filter","Filter by path / Поиск по пути",query,sizeof(query));
+  if(ImGui::Button(UiText("Open folder","Открыть папку"))) {
+    auto chosen=folder[0]?std::string(folder):ChooseProjectDirectory();
+    if(!chosen.empty())OpenProjectFolder(chosen);
+  }
+  if(ImGui::Button(UiText("Sky Steps","Sky Steps: создать платформер"))) {
+    if(folder[0])CreateProjectFolder(name,folder,true);
+    else AppendConsole(UiText("Choose an empty project folder first.\n","Сначала выберите пустую папку проекта.\n"));
+  }
   ImGui::SameLine();
-  if(ImGui::Button("Clear / Сбросить"))query[0]=0;
-  const std::string filter(query);
+  ImGui::TextDisabled("%s",UiText("Offline | WASD + Space | R: restart","Без сети | WASD + пробел | R: заново"));
+  ImGui::SeparatorText(UiText("Recent projects","Недавние проекты"));
+  static char query[256]{};
+  ImGui::InputTextWithHint("##recent-filter",UiText("Filter by path","Поиск по пути"),query,sizeof(query));
+  ImGui::SameLine();
+  if(ImGui::Button(UiText("Clear","Сбросить")))query[0]=0;
   bool matched=false;
-  for(const auto& recent:g_RecentProjects){
-    if(!RecentPathMatches(recent,filter))continue;
+  for(const auto& recent:g_RecentProjects) {
+    if(!RecentPathMatches(recent,query))continue;
     matched=true;
-    if(ImGui::Selectable(recent.c_str())){
+    if(ImGui::Selectable(recent.c_str())) {
       if(OpenProjectFolder(recent))query[0]=0;
       break;
     }
   }
-  if(!matched && query[0])ImGui::TextDisabled("No matches / Ничего не найдено");
-  ImGui::Separator();ImGui::TextWrapped("A project folder stores its scene, scripts, assets and recovery snapshots together.\nUse Amiryx Scripting (Lua 5.4) for scripts and project modules.");ImGui::TextWrapped("%s",g_ConsoleOutput.substr(g_ConsoleOutput.size()>900?g_ConsoleOutput.size()-900:0).c_str());if(ImGui::Button("Exit"))g_ExitRequested=true;ImGui::EndChild();ImGui::End();
+  if(!matched && query[0])ImGui::TextDisabled("%s",UiText("No matches","Ничего не найдено"));
+  ImGui::Separator();
+  ImGui::TextWrapped("%s",UiText("Each project folder stores its scene, scripts, assets and recovery snapshots.\nUse Amiryx Scripting (Lua 5.4) for scripts and project modules.",
+                                  "В папке проекта хранятся сцены, скрипты, ресурсы и копии для восстановления.\nДля скриптов и модулей используйте Amiryx Scripting (Lua 5.4)."));
+  ImGui::TextWrapped("%s",g_ConsoleOutput.substr(g_ConsoleOutput.size()>900?g_ConsoleOutput.size()-900:0).c_str());
+  if(ImGui::Button(UiText("Exit","Выход")))RequestProjectAction(1);
+  ImGui::SameLine();
+  if(ImGui::Button(UiText("Language","Язык")))ImGui::OpenPopup("##launcher-language");
+  if(ImGui::BeginPopup("##launcher-language")) {
+    if(ImGui::MenuItem("English",nullptr,g_Preferences.InterfaceLanguage==0))selectLanguage(0);
+    if(ImGui::MenuItem("Русский",nullptr,g_Preferences.InterfaceLanguage==1))selectLanguage(1);
+    ImGui::EndPopup();
+  }
+  ImGui::EndChild();ImGui::End();
 }

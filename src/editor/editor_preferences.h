@@ -14,10 +14,14 @@ struct EditorPreferences {
   bool CachedRenderer = true;
   float FontSize=17;
   int DocsLanguage=0;
+  int InterfaceLanguage=-1; // First interactive launch has not asked yet.
   int RecoverySeconds=5;
 };
 static EditorPreferences g_Preferences;
 static bool g_RenderReport=false;
+static const char* UiText(const char* english,const char* russian) {
+  return g_Preferences.InterfaceLanguage==1?russian:english;
+}
 static std::string g_PreferencesPath;
 static bool SaveEditorPreferences() {
   if (g_PreferencesPath.empty())
@@ -46,10 +50,17 @@ static bool SaveEditorPreferences() {
                       {"move_snap", g_Preferences.MoveSnap},
                       {"snap_enabled", g_Preferences.SnapEnabled},
                       {"local_transform", g_Preferences.LocalTransform}};
+  if(g_Preferences.InterfaceLanguage>=0)j["ui_language"]=g_Preferences.InterfaceLanguage;
   try {
     std::string text=j.dump(2);WriteAssetFileAtomic(g_PreferencesPath,text.data(),text.size());
   } catch(const std::exception&) { return false; }
   return true;
+}
+static bool ChooseInterfaceLanguage(int language) {
+  if(language!=0 && language!=1)return false;
+  g_Preferences.InterfaceLanguage=language;
+  g_Preferences.DocsLanguage=language;
+  return SaveEditorPreferences();
 }
 static void LoadEditorPreferences() {
   try {
@@ -70,6 +81,10 @@ static void LoadEditorPreferences() {
     p.FreeFly=j.value("free_fly",true);p.FlySpeed=number("fly_speed",5,.1f,1000);
     p.FontSize=number("font_size",17,13,26);
     p.DocsLanguage=j.value("docs_language",0);if(p.DocsLanguage<0||p.DocsLanguage>1)throw std::runtime_error("Invalid docs language");
+    if(j.contains("ui_language") && j["ui_language"].is_number_integer()) {
+      const auto value=j["ui_language"].get<int64_t>();
+      if(value==0 || value==1)p.InterfaceLanguage=int(value);
+    }
     p.OrbitSensitivity = number("orbit", p.OrbitSensitivity, .01f, 3);
     p.PanSensitivity = number("pan", p.PanSensitivity, .0001f, 2);
     p.ZoomSensitivity = number("zoom", p.ZoomSensitivity, .01f, 100);

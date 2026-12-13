@@ -80,55 +80,60 @@ static void BuildStudioLayout(ImGuiID dockspace,const ImGuiViewport* viewport) {
 #include "src/runtime/game_gui.h"
 #include "src/editor/editor_gui.h"
 static bool g_RequestBuild=false;
-static void StudioMenu() {
-    if(ImGui::MenuItem("Projects"))RequestProjectAction(5);
-    if(ImGui::MenuItem("Save project","Ctrl+S"))SaveCurrentProject();
-    if(ImGui::MenuItem("Build Game"))g_RequestBuild=true;
-    if(ImGui::MenuItem("Open recovery"))RequestProjectAction(2,ProjectRecoveryPath());
+static void StudioWindowMenu() {
+    if(ImGui::BeginMenu(UiText("Window","Окно###Window"))) {
+        ImGui::MenuItem(UiText("GUI Designer","Редактор интерфейса"),nullptr,&g_ShowGUI);
+        ImGui::MenuItem(UiText("Animation","Анимация"),nullptr,&g_ShowAnimation);
+        ImGui::MenuItem(UiText("Debugger","Отладчик"),nullptr,&g_ShowDebug);
+        ImGui::MenuItem(UiText("Explorer","Проводник"),nullptr,&g_Studio.ShowExplorer);
+        ImGui::MenuItem(UiText("Properties","Свойства"),nullptr,&g_Studio.ShowProperties);
+        ImGui::MenuItem(UiText("Tools","Инструменты"),nullptr,&g_Studio.ShowTools);
+        ImGui::MenuItem(UiText("Output","Вывод"),nullptr,&g_Studio.ShowOutput);
+        ImGui::MenuItem(UiText("API Docs","Документация API"),nullptr,&g_Studio.ShowDocs);
+        if(ImGui::MenuItem(UiText("Reset Layout","Сбросить расположение")))g_Studio.ResetLayout=true;
+        ImGui::EndMenu();
+    }
+}
+static void StudioMenu(bool compact=false) {
+    if(ImGui::MenuItem(UiText("Projects","Проекты")))RequestProjectAction(5);
+    if(ImGui::MenuItem(UiText("Save project","Сохранить проект"),"Ctrl+S"))SaveCurrentProject();
+    if(ImGui::MenuItem(UiText("Build Game","Собрать игру")))g_RequestBuild=true;
+    if(ImGui::MenuItem(UiText("Open recovery","Открыть копию восстановления")))RequestProjectAction(2,ProjectRecoveryPath());
     if(!g_OpenedProject.empty()){
         auto previous=SiblingAssetPath(g_OpenedProject,".pre-1.4.recovery.lunoryx");
-        if(ImGui::MenuItem("Open pre-1.4 recovery",nullptr,false,AssetExists(previous)))RequestProjectAction(2,previous);
+        if(ImGui::MenuItem(UiText("Open pre-1.4 recovery","Открыть копию до 1.4"),nullptr,false,AssetExists(previous)))RequestProjectAction(2,previous);
     }
-    if(ImGui::BeginMenu("Edit")) {
+    if(ImGui::BeginMenu(UiText("Edit","Правка###Edit"))) {
         ImGui::BeginDisabled(g_PhysicsRunning);
-        if(ImGui::MenuItem("Undo scene edit","Ctrl+Z")){if(g_ObjectHistory.Undo(g_Objects)){g_SelectedObjectIndex=-1;g_SimulationRunning=false;}}
-        if(ImGui::MenuItem("Redo scene edit","Ctrl+Y")){if(g_ObjectHistory.Redo(g_Objects)){g_SelectedObjectIndex=-1;g_SimulationRunning=false;}}
+        if(ImGui::MenuItem(UiText("Undo scene edit","Отменить правку сцены"),"Ctrl+Z")){if(g_ObjectHistory.Undo(g_Objects)){g_SelectedObjectIndex=-1;g_SimulationRunning=false;}}
+        if(ImGui::MenuItem(UiText("Redo scene edit","Повторить правку сцены"),"Ctrl+Y")){if(g_ObjectHistory.Redo(g_Objects)){g_SelectedObjectIndex=-1;g_SimulationRunning=false;}}
         ImGui::EndDisabled();ImGui::EndMenu();
     }
-    if(ImGui::MenuItem("Nodes"))g_ShowNodes=true;
+    if(ImGui::MenuItem(UiText("Nodes","Узлы")))g_ShowNodes=true;
     if(ImGui::MenuItem("UV"))g_ShowUV=true;
-    if(ImGui::MenuItem("Audio"))g_ShowAudio=true;
-    if(ImGui::MenuItem("Settings"))g_Preferences.ShowSettings=true;
-    if(ImGui::BeginMenu("Window")) {
-        ImGui::MenuItem("GUI Designer",nullptr,&g_ShowGUI);
-        ImGui::MenuItem("Animation",nullptr,&g_ShowAnimation);
-        ImGui::MenuItem("Debugger",nullptr,&g_ShowDebug);
-        ImGui::MenuItem("Explorer",nullptr,&g_Studio.ShowExplorer);
-        ImGui::MenuItem("Properties",nullptr,&g_Studio.ShowProperties);
-        ImGui::MenuItem("Tools",nullptr,&g_Studio.ShowTools);
-        ImGui::MenuItem("Output",nullptr,&g_Studio.ShowOutput);
-        ImGui::MenuItem("API Docs",nullptr,&g_Studio.ShowDocs);
-        if(ImGui::MenuItem("Reset Layout"))g_Studio.ResetLayout=true;
+    if(ImGui::MenuItem(UiText("Audio","Звук")))g_ShowAudio=true;
+    if(ImGui::MenuItem(UiText("Settings","Настройки")))g_Preferences.ShowSettings=true;
+    if(!compact)StudioWindowMenu();
+    if(ImGui::BeginMenu(UiText("Scripts","Скрипты###Scripts"))) {
+        if(ImGui::MenuItem(UiText("New Script","Новый скрипт")))NewScript();
+        if(ImGui::MenuItem(UiText("Run Active Script","Запустить текущий скрипт"),"F5")&&g_Studio.Scripts[g_Studio.ActiveScript].Open)RunStudioScript(size_t(g_Studio.ActiveScript));
+        if(ImGui::MenuItem(UiText("Full Screen Editor","Полноэкранный редактор кода"),"F11",&g_Studio.FullscreenCode)&&g_Studio.FullscreenCode)g_Studio.RequestDocument=g_Studio.ActiveScript;
+        if(ImGui::MenuItem(UiText("Delete Active Script","Удалить текущий скрипт"))){g_Studio.Scripts[g_Studio.ActiveScript].Allocated=false;g_Studio.Scripts[g_Studio.ActiveScript].Open=false;}
         ImGui::EndMenu();
     }
-    if(ImGui::BeginMenu("Scripts")) {
-        if(ImGui::MenuItem("New Script"))NewScript();
-        if(ImGui::MenuItem("Run Active Script","F5")&&g_Studio.Scripts[g_Studio.ActiveScript].Open)RunStudioScript(size_t(g_Studio.ActiveScript));
-        if(ImGui::MenuItem("Full Screen Editor","F11",&g_Studio.FullscreenCode)&&g_Studio.FullscreenCode)g_Studio.RequestDocument=g_Studio.ActiveScript;
-        if(ImGui::MenuItem("Delete Active Script")){g_Studio.Scripts[g_Studio.ActiveScript].Allocated=false;g_Studio.Scripts[g_Studio.ActiveScript].Open=false;}
-        ImGui::EndMenu();
-    }
-    if(ImGui::BeginMenu("Help")) {
+    if(ImGui::BeginMenu(UiText("Help","Справка###Help"))) {
         ImGui::TextDisabled("%s",StudioBuildInfo());
         ImGui::Separator();
-        if(ImGui::MenuItem("Copy build info"))ImGui::SetClipboardText(StudioBuildInfo());
+        if(ImGui::MenuItem(UiText("Copy build info","Скопировать сведения о сборке")))ImGui::SetClipboardText(StudioBuildInfo());
         ImGui::EndMenu();
     }
     ImGui::BeginDisabled(g_ModelBusy);
-    if(ImGui::Button(g_PhysicsRunning?"Stop Simulation":"Play Simulation")) {
+    const char* play=g_PhysicsRunning?UiText("Stop Simulation","Остановить симуляцию"):UiText("Play Simulation","Запустить симуляцию");
+    if(compact?ImGui::MenuItem(play):ImGui::Button(play)) {
         if(g_PhysicsRunning)StopSimulation();else StartSimulation();
     }
-    ImGui::EndDisabled();ImGui::SameLine();
+    ImGui::EndDisabled();
+    if(!compact)ImGui::SameLine();
 }
 static Vec3 CameraVector(Vec3 v,float pitch,float yaw) {
     const float toRad=-PI/180;

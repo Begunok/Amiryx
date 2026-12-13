@@ -10,3 +10,7 @@ The Amiryx mark is the **multicolor A** inside a wireframe cube, with colored ti
 The supplied cyan loading-ring frame (`assets/amiryx-loading.png`) is embedded and rotated by the editor during startup. The logo and ring share the ring frame’s dark navy background. The full wordmark remains visible and the ring does not bar entry to the editor.
 
 The splash appears while the editor initializes, not in command-line tools or exported games. This artwork does not change older releases or platform marks. See [platform artwork credits](../assets/platforms/README.md).
+
+The editor uses a compact menu bar with the Amiryx mark. On Windows and X11, the window has rounded corners, a draggable title area, resize edges and window buttons. Unsupported backends, including Wayland and macOS, keep their system-managed frame and controls; the editor menu stays compact. Standalone games keep their own window style.
+
+On first interactive startup, choose English or Russian. The choice applies to the project launcher, the main menus and the default language for the built-in documentation. It is saved in editor preferences and can be changed from the project launcher or Settings. Some individual editing panels still use English labels.

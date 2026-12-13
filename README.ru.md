@@ -23,7 +23,7 @@ Amiryx Studio — открытый 3D-редактор и игровой дви�
 
 <table align="center">
 <tr>
-<td align="center"><img src="assets/platforms/windows.svg" height="65" alt="Windows" /><br/><strong>Windows x64</strong><br/><a href="https://github.com/Begunok/Amiryx/releases/latest">Скачать</a></td>
+<td align="center"><img src="assets/platforms/windows.svg" height="65" alt="Windows" /><br/><strong>Windows x64</strong><br/><a href="https://github.com/Begunok/Amiryx/releases/latest">Скачать</a> · <a href="docs/windows-install.md">Предварительная сборка для Windows</a></td>
 <td align="center"><img src="assets/platforms/linux.png" height="65" alt="Linux" /><br/><strong>Linux</strong><br/><a href="docs/linux-install.md#установка-предварительной-сборки">Установка на Ubuntu</a> · <a href="#build-linux">Исходники</a></td>
 <td align="center"><img src="assets/platforms/macos.png" height="65" alt="macOS" /><br/><strong>macOS 15+</strong><br/><a href="https://github.com/Begunok/Amiryx/releases/latest">Скачать</a> · <a href="docs/ru/INSTALL-MACOS.txt">Установка macOS</a></td>
 </tr>

@@ -23,7 +23,7 @@ Amiryx Studio is an open-source 3D editor and game engine. Build a scene, model 
 
 <table align="center">
 <tr>
-<td align="center"><img src="assets/platforms/windows.svg" height="65" alt="Windows" /><br/><strong>Windows x64</strong><br/><a href="https://github.com/Begunok/Amiryx/releases/latest">Downloads</a></td>
+<td align="center"><img src="assets/platforms/windows.svg" height="65" alt="Windows" /><br/><strong>Windows x64</strong><br/><a href="https://github.com/Begunok/Amiryx/releases/latest">Downloads</a> · <a href="docs/windows-install.md">Windows preview</a></td>
 <td align="center"><img src="assets/platforms/linux.png" height="65" alt="Linux" /><br/><strong>Linux</strong><br/><a href="docs/linux-install.md">Ubuntu install</a> · <a href="#build-linux">Source</a></td>
 <td align="center"><img src="assets/platforms/macos.png" height="65" alt="macOS" /><br/><strong>macOS 15+</strong><br/><a href="https://github.com/Begunok/Amiryx/releases/latest">Downloads</a> · <a href="docs/en/INSTALL-MACOS.txt">macOS install</a></td>
 </tr>

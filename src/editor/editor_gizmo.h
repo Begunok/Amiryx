@@ -58,7 +58,14 @@ static void RenderEditorSettings() {
     return;
   if(g_RenderReport)ImGui::SetNextWindowPos(ImVec2(1015,55),ImGuiCond_FirstUseEver);
   ImGui::SetNextWindowSize(g_RenderReport?ImVec2(335,700):ImVec2(490, 570), ImGuiCond_FirstUseEver);
-  if (ImGui::Begin("Settings", &g_Preferences.ShowSettings)) {
+  if (ImGui::Begin(UiText("Settings","Настройки###Settings"), &g_Preferences.ShowSettings)) {
+    if(!g_RenderReport) {
+      const char* languages[]={"English","Русский"};
+      int language=std::max(0,g_Preferences.InterfaceLanguage);
+      if(ImGui::Combo(UiText("Language###InterfaceLanguage","Язык###InterfaceLanguage"),&language,languages,2))
+        if(!ChooseInterfaceLanguage(language))AppendConsole(UiText("Could not save interface language.\n","Не удалось сохранить язык.\n"));
+      ImGui::Separator();
+    }
     if(g_RenderReport)ImGui::PushItemWidth(145);
     ImGui::TextUnformatted("Camera");
     ImGui::Checkbox("Free Fly",&g_Preferences.FreeFly);

@@ -973,6 +973,7 @@ static bool ExportGLBLocal(const std::vector<GameObject>& objects,const std::str
 #include "assets/splash_data.h"
 #include "assets/loading_data.h"
 #include "src/editor/startup_splash.h"
+#include "src/platform/window_chrome.h"
 #include "src/editor/editor_font.h"
 
 int main(int argc, char* argv[]) {
@@ -1061,6 +1062,11 @@ int main(int argc, char* argv[]) {
     SDL_GL_MakeCurrent(window, gl_context);
     SDL_GL_SetSwapInterval(1);
     const char* splashCapture=TestEnvironment("AMIRYX_SPLASH_CAPTURE");
+    AmiryxWindow::Chrome chrome;
+    if(!g_PlayerMode) {
+        SDL_SetWindowMinimumSize(window,520,360);
+        if(!TestEnvironment("AMIRYX_PLAIN_FRAME")) chrome.enable(window);
+    }
     AmiryxStartupSplash startup(window);
     const bool shownSplash=!g_PlayerMode && (splashCapture || !TestEnvironment("TEST_TIMEOUT")) &&
                            startup.start(splashCapture);
@@ -1089,7 +1095,7 @@ int main(int argc, char* argv[]) {
 
     if(!g_ViewportTarget.Initialize()) {
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR,LUNORYX_NAME,"OpenGL framebuffer support is required. Please update your GPU driver.",window);
-        startup.close();
+        startup.close();chrome.close();
         g_ViewportTarget.Destroy();ImGui_ImplOpenGL3_Shutdown();ImGui_ImplSDL2_Shutdown();ImGui::DestroyContext();SDL_GL_DeleteContext(gl_context);SDL_DestroyWindow(window);SDL_Quit();return 1;
     }
     if(shownSplash && !splashCapture) startup.draw(startup.elapsed());
@@ -1300,6 +1306,12 @@ int main(int argc, char* argv[]) {
         ImGuiWindowFlags window_flags_dock = ImGuiWindowFlags_MenuBar | ImGuiWindowFlags_NoDocking;
         window_flags_dock |= ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove;
         window_flags_dock |= ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoNavFocus | ImGuiWindowFlags_NoBackground;
+        const bool compact=TestEnvironment("AMIRYX_PLAIN_FRAME")==nullptr;
+        if(compact) {
+            chrome.update();
+            ImGui::PushStyleColor(ImGuiCol_MenuBarBg,ImVec4(.065f,.071f,.086f,1.f));
+        }
+
 
         ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
         ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
@@ -1312,45 +1324,116 @@ int main(int argc, char* argv[]) {
         ImGui::DockSpace(dockspace_id, ImVec2(0.0f, 0.0f), ImGuiDockNodeFlags_PassthruCentralNode);
 
         if (ImGui::BeginMenuBar()) {
-            if (ImGui::BeginMenu("File")) {
+            if(compact) {
+                if(g_LogoTexture) {
+                    const float size=ImGui::GetFontSize();
+                    ImGui::Dummy(ImVec2(size,size));
+                    const ImVec2 slot=ImGui::GetItemRectMin();
+                    const float y=slot.y+ImGui::GetStyle().FramePadding.y;
+                    ImGui::GetWindowDrawList()->AddImage(ImTextureID(g_LogoTexture),
+                        ImVec2(slot.x,y),ImVec2(slot.x+size,y+size));
+                }
+                ImGui::TextUnformatted(LUNORYX_NAME);
+                ImGui::Separator();
+            }
+            if (ImGui::BeginMenu(UiText("File","Файл###File"))) {
                 ImGui::InputText("Project path",g_ProjectPath,sizeof(g_ProjectPath));
-                if(ImGui::MenuItem("Import static GLB..."))ImGui::OpenPopup("Import GLB");
+                if(ImGui::MenuItem(UiText("Import static GLB...","Импорт статического GLB…")))ImGui::OpenPopup("Import GLB");
                 if(ImGui::BeginPopup("Import GLB")){static char modelPath[512]="model.glb";ImGui::InputText("GLB path",modelPath,sizeof(modelPath));if(ImGui::Button("Import")){ImportStudioGLB(modelPath);ImGui::CloseCurrentPopup();}ImGui::EndPopup();}
-                if(ImGui::MenuItem("Save Project","Ctrl+S",false,!g_PhysicsRunning))SaveCurrentProject();
-                if(ImGui::MenuItem("Save Project As...",nullptr,false,!g_PhysicsRunning))g_OpenSaveAs=true;
-                if(ImGui::MenuItem("Load Project"))RequestProjectAction(2,g_ProjectPath);
-                if(ImGui::MenuItem("Export GLB"))BeginExportGLB(g_ProjectDirectory.empty()?"export.glb":ConfinedAssetPath("export.glb",g_ProjectDirectory));
-                if (ImGui::MenuItem("Clear Scene")) {
+                if(ImGui::MenuItem(UiText("Save Project","Сохранить проект"),"Ctrl+S",false,!g_PhysicsRunning))SaveCurrentProject();
+                if(ImGui::MenuItem(UiText("Save Project As...","Сохранить проект как…"),nullptr,false,!g_PhysicsRunning))g_OpenSaveAs=true;
+                if(ImGui::MenuItem(UiText("Load Project","Загрузить проект")))RequestProjectAction(2,g_ProjectPath);
+                if(ImGui::MenuItem(UiText("Export GLB","Экспорт GLB")))BeginExportGLB(g_ProjectDirectory.empty()?"export.glb":ConfinedAssetPath("export.glb",g_ProjectDirectory));
+                if (ImGui::MenuItem(UiText("Clear Scene","Очистить сцену"))) {
                     RequestProjectAction(3);
                 }
                 ImGui::Separator();
-                if (ImGui::MenuItem("Exit")) RequestProjectAction(1);
+                if (ImGui::MenuItem(UiText("Exit","Выход"))) RequestProjectAction(1);
                 ImGui::EndMenu();
             }
-            if (ImGui::BeginMenu("View")) {
-                ImGui::MenuItem("Show Grid", nullptr, &g_ShowGrid);
-                ImGui::MenuItem("Show World Axes", nullptr, &g_ShowAxes);
-                ImGui::MenuItem("Global Wireframe", nullptr, &g_GlobalWireframe);
+            if (ImGui::BeginMenu(UiText("View","Вид###View"))) {
+                ImGui::MenuItem(UiText("Show Grid","Показывать сетку"), nullptr, &g_ShowGrid);
+                ImGui::MenuItem(UiText("Show World Axes","Показывать оси"), nullptr, &g_ShowAxes);
+                ImGui::MenuItem(UiText("Global Wireframe","Каркасный режим"), nullptr, &g_GlobalWireframe);
                 ImGui::EndMenu();
             }
-            StudioMenu();
-            ImGui::Separator();
-            if (ImGui::Button(g_SimulationRunning ? "Pause Lua (on_update)" : "Play Lua (on_update)")) {
-                g_SimulationRunning = !g_SimulationRunning;
+            if(compact) {
+                if(ImGui::BeginMenu(UiText("Studio","Студия###Studio"))) {
+                    StudioMenu(true);
+                    ImGui::Separator();
+                    if(ImGui::MenuItem(g_SimulationRunning?"Pause Lua (on_update)":"Play Lua (on_update)"))
+                        g_SimulationRunning=!g_SimulationRunning;
+                    ImGui::TextDisabled("Objects: %d   FPS: %.1f",int(g_Objects.size()),io.Framerate);
+                    ImGui::EndMenu();
+                }
+                StudioWindowMenu();
+                if(shownDirty)ImGui::TextDisabled("* Unsaved");
+                if(chrome.active()) {
+                    const float buttonWidth=std::max(29.f,ImGui::GetFontSize()*2.f);
+                    const float controlsX=ImGui::GetWindowWidth()-3*buttonWidth-10;
+                    chrome.dragZone(int(ImGui::GetFrameHeight()),int(ImGui::GetCursorPosX()+10),int(controlsX-5));
+                    ImGui::SetCursorPosX(std::max(controlsX,ImGui::GetCursorPosX()));
+                    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing,ImVec2(2,0));
+                    ImGui::PushStyleColor(ImGuiCol_Button,ImVec4(.065f,.071f,.086f,1.f));
+                    ImGui::PushStyleColor(ImGuiCol_ButtonHovered,ImVec4(.16f,.18f,.22f,1.f));
+                    ImGui::PushStyleColor(ImGuiCol_ButtonActive,ImVec4(.22f,.24f,.28f,1.f));
+                    auto control=[&](const char* id,const char* tooltip,int kind) {
+                        const bool pressed=ImGui::Button(id,ImVec2(buttonWidth,0));
+                        if(ImGui::IsItemHovered())ImGui::SetTooltip("%s",tooltip);
+                        const auto a=ImGui::GetItemRectMin(), b=ImGui::GetItemRectMax();
+                        const float x=std::floor((a.x+b.x)*.5f)+.5f,y=std::floor((a.y+b.y)*.5f)+.5f;
+                        const float size=ImGui::GetFontSize()*.25f;
+                        const auto color=ImGui::GetColorU32(ImGuiCol_Text);
+                        auto* draw=ImGui::GetWindowDrawList();
+                        if(kind==0)draw->AddLine(ImVec2(x-size,y),ImVec2(x+size,y),color);
+                        if(kind==1)draw->AddRect(ImVec2(x-size,y-size),ImVec2(x+size,y+size),color);
+                        if(kind==2) {
+                            draw->AddRect(ImVec2(x-size-1,y-size+1),ImVec2(x+size-1,y+size+1),color);
+                            draw->AddLine(ImVec2(x-size+1,y-size-1),ImVec2(x+size+1,y-size-1),color);
+                            draw->AddLine(ImVec2(x+size+1,y-size-1),ImVec2(x+size+1,y+size-1),color);
+                        }
+                        if(kind==3) {
+                            draw->AddLine(ImVec2(x-size,y-size),ImVec2(x+size,y+size),color);
+                            draw->AddLine(ImVec2(x-size,y+size),ImVec2(x+size,y-size),color);
+                        }
+                        return pressed;
+                    };
+                    if(control("##Minimize",UiText("Minimize","Свернуть"),0))SDL_MinimizeWindow(window);
+                    const bool maximized=(SDL_GetWindowFlags(window)&SDL_WINDOW_MAXIMIZED)!=0;
+                    if(control("##MaximizeRestore",maximized?UiText("Restore","Восстановить"):UiText("Maximize","Развернуть"),maximized?2:1)) {
+                        if(maximized)SDL_RestoreWindow(window);else SDL_MaximizeWindow(window);
+                    }
+                    ImGui::PushStyleColor(ImGuiCol_ButtonHovered,ImVec4(.73f,.16f,.21f,1.f));
+                    if(control("##Close",UiText("Close","Закрыть"),3))RequestProjectAction(1);
+                    ImGui::PopStyleColor(4);
+                    ImGui::PopStyleVar();
+                }
+            } else {
+                StudioMenu();
+                ImGui::Separator();
+                if(ImGui::Button(g_SimulationRunning?"Pause Lua (on_update)":"Play Lua (on_update)"))
+                    g_SimulationRunning=!g_SimulationRunning;
+                ImGui::Text(" | Objects: %d | FPS: %.1f",int(g_Objects.size()),io.Framerate);
+                if(shownDirty)ImGui::TextUnformatted(" * Unsaved");
             }
-            ImGui::Text(" | Objects: %d | FPS: %.1f", (int)g_Objects.size(), io.Framerate);
-            if(shownDirty)ImGui::TextUnformatted(" * Unsaved");
             ImGui::EndMenuBar();
         }
         ImGui::End();
+        if(compact)ImGui::PopStyleColor();
 
         PollExportGLB();bool wasModelBusy=g_ModelBusy;PollModelJob();if(wasModelBusy&&!g_ModelBusy)historyPending=true;
         RenderProjectDialogs();if(g_ExitRequested)done=true;
         if(!g_ShowProjectPicker)RenderStudio(cameraDistance,cameraAngleX,cameraAngleY,cameraTarget,dt);
-        RenderProjectLauncher();
+        RenderProjectLauncher(compact?ImGui::GetFrameHeight():0.f);
         gizmoSmoke.Check();if(gizmoSmoke.Done)done=true;
         selectionSmoke.Check();if(selectionSmoke.Done)done=true;
         RenderStudioAudio();
+        if(chrome.active()&&!(SDL_GetWindowFlags(window)&(SDL_WINDOW_MAXIMIZED|SDL_WINDOW_FULLSCREEN))) {
+            const ImVec2 origin=viewport->Pos, extent=viewport->Size;
+            ImGui::GetForegroundDrawList()->AddRect(
+                ImVec2(origin.x+.5f,origin.y+.5f),ImVec2(origin.x+extent.x-.5f,origin.y+extent.y-.5f),
+                IM_COL32(105,115,137,165),12.f);
+        }
 
         if(historyPending&&!g_PhysicsRunning&&!g_AnimationPreview&&!ImGui::IsAnyItemActive()&&!ImGuizmo::IsUsing()&&!ImGui::IsMouseDown(ImGuiMouseButton_Left)){g_ObjectHistory.Capture(g_Objects);shownDirty=ProjectDirty();historyPending=false;}
 
@@ -1524,6 +1607,7 @@ int main(int argc, char* argv[]) {
     ImGui::DestroyContext();
 
     pads.close();
+    chrome.close();
     SDL_GL_DeleteContext(gl_context);
     SDL_DestroyWindow(window);
     SDL_Quit();

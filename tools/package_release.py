@@ -29,7 +29,7 @@ if (artifact/'SIGNING-PROVENANCE.json').exists():shutil.copy2(artifact/'SIGNING-
 for folder in ['examples','docs','assets','licenses']:
     shutil.copytree(artifact/folder,stage/folder)
 commit=subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip()
-(stage/'BUILD.txt').write_text(f'Amiryx source commit: {commit}\nSource: https://github.com/kittkanev/Lunoryx\nUnzip the whole folder and start Amiryx.exe.\n')
+(stage/'BUILD.txt').write_text(f'Amiryx source commit: {commit}\nSource: https://github.com/Begunok/Amiryx\nUnzip the whole folder and start Amiryx.exe.\n')
 subprocess.run([sys.executable,'tools/generate_sbom.py','--root',str(stage),'--output',str(stage/'SBOM.cdx.json')],check=True)
 (stage/'SHA256SUMS.txt').write_text(''.join(hashlib.sha256(f.read_bytes()).hexdigest()+'  '+f.relative_to(stage).as_posix()+'\n' for f in sorted(stage.rglob('*')) if f.is_file()))
 archive=output/'Amiryx-windows-x64.zip'

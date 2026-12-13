@@ -23,6 +23,10 @@ def xd(*args):run('xdotool',*map(str,args),stdout=subprocess.DEVNULL)
 
 with tempfile.TemporaryDirectory(prefix='lunoryx-video-') as directory:
     root=Path(directory);project=root/'ScriptingDemo'
+    prefs=root/'preferences'/'Lunoryx'/'Studio-v02'
+    prefs.mkdir(parents=True)
+    (prefs/'settings.json').write_text('{"ui_language":0}',encoding='utf-8')
+
     environment=dict(os.environ,XDG_DATA_HOME=str(root/'preferences'),LIBGL_ALWAYS_SOFTWARE='1')
     log=(output.parent/'video-session.log').open('w')
     application=subprocess.Popen([str(binary)],cwd=root,env=environment,stdout=log,stderr=log)

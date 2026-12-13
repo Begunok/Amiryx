@@ -15,7 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Install build dependencies
-        run: sudo apt-get update && sudo apt-get install -y g++ make cmake libsdl2-dev liblua5.4-dev libgl1-mesa-dev libegl1-mesa-dev xvfb xauth ffmpeg xdotool xclip
+        run: sudo apt-get update && sudo apt-get install -y g++ make cmake libsdl2-dev liblua5.4-dev libgl1-mesa-dev libegl1-mesa-dev xvfb xauth ffmpeg xdotool xclip x11-utils
       - name: Install pinned Rust toolchain
         run: rustup toolchain install 1.85.1 --profile minimal
       - name: Build bilingual offline manuals
@@ -93,6 +93,10 @@ jobs:
           test -s build/amiryx-startup-rotated.png
           ! cmp -s build/amiryx-startup.png build/amiryx-startup-rotated.png
           test -s build/amiryx-after-startup.png
+      - name: Check rounded X11 frame and custom Close
+        run: xvfb-run -a -s '-screen 0 1440x900x24' python3 tools/test_window_chrome.py ./engine
+      - name: Choose both first-run languages and reopen the editor
+        run: xvfb-run -a -s '-screen 0 1440x900x24' python3 tools/test_first_launch_language.py ./engine
       - name: Smoke test editor and timeout
         run: |
           mkdir -p build
@@ -301,6 +305,30 @@ jobs:
       - name: Verify no-credential Windows signing path
         shell: pwsh
         run: ./tools/sign_release_windows.ps1 -ArtifactRoot .
+      - name: Fetch clean packaging inputs
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: amiryx-windows-x64
+          path: build/windows-preview-input
+      - name: Make and launch the Windows x64 preview ZIP
+        shell: pwsh
+        run: |
+          Copy-Item BUILD-SIGNING.json build/windows-preview-input/BUILD-SIGNING.json
+          python tools/package_release.py --artifact-dir build/windows-preview-input --output-dir build/windows-preview
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tools/test_windows_preview.py build/windows-preview/Amiryx-windows-x64.zip ./engine-testing.exe build/windows-preview-proof
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $zip = Get-Item build/windows-preview/Amiryx-windows-x64.zip
+          $sha = (Get-FileHash $zip.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$sha  $($zip.Name)" | Set-Content -Encoding ascii "$($zip.FullName).sha256"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: amiryx-windows-preview-x64
+          path: |
+            build/windows-preview/Amiryx-windows-x64.zip
+            build/windows-preview/Amiryx-windows-x64.zip.sha256
+            build/windows-preview-proof/*.png
+          if-no-files-found: error
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: amiryx-game-demo
