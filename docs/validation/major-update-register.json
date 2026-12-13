@@ -1330,6 +1330,9 @@
       },
       "source": [
         "src/runtime/game_project.h",
+        "src/runtime/game_saves.h",
+        "src/scripting/player_slots.h",
+        "src/io/game_package.h",
         "src/io/secure_asset_io.h"
       ],
       "plan": {
@@ -1341,7 +1344,16 @@
         "en": "Traversal/NUL/symlink/reparse, interrupted writes, old/new versions, malformed state, relocated game; Lua integration."
       },
       "origin_ids": [],
-      "evidence": {"tests": ["tests/game_saves_tests.cpp"], "validation": "docs/validation/amiryx-1.4.0-wave1.md"}
+      "evidence": {
+        "tests": [
+          "tests/game_saves_tests.cpp",
+          "tests/player_slots_tests.h",
+          "tools/test_player_slots.py",
+          "tools/test_release_slots.py"
+        ],
+        "validation": "docs/validation/player-slots.md",
+        "native_ci": "pending"
+      }
     },
     {
       "id": "P1-INPUT-01",

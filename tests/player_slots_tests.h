@@ -4,10 +4,10 @@ static void CheckPlayerSlots() {
     local ok,why=amiryx.save_slot(0,'editor')
     assert(ok==nil and why=='unavailable' and luaryx.load_slot(0)==nil)
   )");
-#ifdef __linux__
+#if defined(__linux__) || defined(__APPLE__)
   const std::string id(64,'a');
   const auto dir=ProjectFS::temp_directory_path()/("amiryx-player-"+std::to_string(std::random_device{}()));
-  assert(ProjectFS::create_directory(dir));
+  if(!ProjectFS::create_directory(dir)) throw std::runtime_error("Need a fresh save fixture");
   const auto root=ProjectFS::canonical(dir).u8string();
   assert(chmod(root.c_str(),0700)==0);
   assert(!PlayerSlots::Open(root,id)); // not a player
@@ -23,6 +23,22 @@ static void CheckPlayerSlots() {
   assert(!PlayerSlots::Open(root+"/alias",id));
   ProjectFS::remove(dir/"alias");
   assert(ProjectFS::is_empty(dir));
+#ifdef __APPLE__
+  // An extended ACL is out of scope even on an otherwise private APFS root.
+  const auto withAcl=root+"/AclCase";
+  if(mkdir(withAcl.c_str(),0700)) throw std::runtime_error("Cannot create ACL fixture");
+  RunMacTool({"/bin/chmod","+a","everyone deny writeextattr",withAcl});
+  assert(!PlayerSlots::Open(withAcl,id));
+  assert(ProjectFS::is_empty(ProjectFS::u8path(withAcl)));
+  ProjectFS::remove(ProjectFS::u8path(withAcl));
+#endif
+  // No fallback or storage creation while another descriptor owns the root.
+  {
+    AssetDirectoryAnchor owner(root);
+    assert(flock(owner.Descriptor,LOCK_EX|LOCK_NB)==0);
+    assert(!PlayerSlots::Open(root,id));
+    assert(ProjectFS::is_empty(dir));
+  }
   assert(PlayerSlots::Open(root,id));
   CheckLua(R"(
     local function expect(reason,ok,err) assert(ok==nil and err==reason,err) end

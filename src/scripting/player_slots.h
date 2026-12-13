@@ -1,9 +1,12 @@
 #pragma once
 #include <string>
-#ifdef __linux__
+#if defined(__linux__) || defined(__APPLE__)
 #include "src/runtime/game_saves.h"
 #include <chrono>
 #include <sys/file.h>
+#ifdef __APPLE__
+#include <sys/mount.h>
+#endif
 #endif
 
 namespace PlayerSlots {
@@ -12,10 +15,10 @@ inline bool ValidId(const std::string &id) {
          id.find_first_not_of('0')!=std::string::npos;
 }
 
-// Only Linux has a verified private-root and locking implementation.
-// Keep the backend out of other players, including MinGW, while preserving
-// CLI ID validation and the same unavailable Lua contract on all platforms.
-#ifdef __linux__
+// Only opt in where the native player can pin a private directory and
+// hold an exclusive descriptor lock. Other players keep the unavailable
+// Lua contract without compiling the backend (including MinGW).
+#if defined(__linux__) || defined(__APPLE__)
 using Status=GameSaves::Status;
 // Lifetime is the authenticated player process, not a Lua state or scene.
 // A dedicated descriptor holds the lock independently of the asset cache.
@@ -34,6 +37,28 @@ struct Host {
   }
 };
 static std::unique_ptr<Host> active;
+
+inline bool PrivateDirectory(int fd, struct stat& info) {
+#ifdef __APPLE__
+  // POSIX mode alone does not exclude extended grants, and some macOS
+  // volumes present synthetic owners. Limit this slice to local APFS.
+  struct statfs volume{};
+  if (fstatfs(fd,&volume) || !(volume.f_flags&MNT_LOCAL) ||
+      (volume.f_flags&(MNT_RDONLY|MNT_IGNORE_OWNERSHIP)) ||
+      std::strcmp(volume.f_fstypename,"apfs")!=0) return false;
+  filesec_t security=filesec_init();
+  if (!security) return false;
+  int hasAcl=1;
+  const bool checked=fstatx_np(fd,&info,security)==0 &&
+                     filesec_query_property(security,FILESEC_ACL,&hasAcl)==0;
+  filesec_free(security);
+  if (!checked || hasAcl) return false;
+#else
+  if (fstat(fd,&info)) return false;
+#endif
+  return S_ISDIR(info.st_mode) && info.st_uid==geteuid() && (info.st_mode&0777)==0700;
+}
+
 inline bool Open(const std::string &root,const std::string &id) {
   if (!g_PlayerMode || active || !ValidId(id) || root.size()<2 || root.front()!='/' ||
       HasEmbeddedNullOrControl(root) || NormalizePath(root)!=root ||
@@ -43,8 +68,7 @@ inline bool Open(const std::string &root,const std::string &id) {
     host->lock=std::make_unique<AssetDirectoryAnchor>(root);
     const auto fd=host->lock->Descriptor;
     struct stat info{},pinnedInfo{};
-    if (fstat(fd,&info) || info.st_uid!=geteuid() || (info.st_mode&0777)!=0700 ||
-        flock(fd,LOCK_EX|LOCK_NB)) return false;
+    if (!PrivateDirectory(fd,info) || flock(fd,LOCK_EX|LOCK_NB)) return false;
     // GameSaves reuses the anchored root. Do not silently use a stale
     // cached directory if its name was replaced before startup.
     auto pinned=PinAssetRoot(root);
@@ -84,7 +108,7 @@ inline int Failure(lua_State *L,const char *reason) {
   return 2;
 }
 template<bool Write> int Access(lua_State *L) {
-#ifndef __linux__
+#if !defined(__linux__) && !defined(__APPLE__)
   return Failure(L,"unavailable");
 #else
   if (!g_PlayerMode || !active) return Failure(L,"unavailable");

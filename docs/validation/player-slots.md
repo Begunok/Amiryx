@@ -1,6 +1,6 @@
-# Player save slots: opt-in Linux slice (P1-SAVE-01)
+# Player save slots: opt-in Linux and macOS slice (P1-SAVE-01)
 
-This is local persistence for an authenticated standalone Linux player.
+This is local persistence for authenticated standalone players on Linux and, pending native validation, macOS.
 It is **not** editor recovery. Editor Play, F5, MCP and builds without an
 explicit ID do not activate slot storage. There is no default directory,
 fallback to the project path, game title, or hash of the game binary.
@@ -25,6 +25,22 @@ fallback to the project path, game title, or hash of the game binary.
 
        mkdir -m 700 "$HOME/.amiryx-player"
        AMIRYX_SAVE_ROOT="$HOME/.amiryx-player" ./MyGame
+
+On macOS this slice is deliberately limited to writable local APFS with
+ownership enabled and **no extended ACL on the root**. Use an existing
+private folder or create a fresh one under Application Support; do not
+strip ACLs or change permissions on an existing user folder. For example,
+with the external package key already configured and the same game ID:
+
+    /Applications/Amiryx.app/Contents/MacOS/Amiryx --build-game project.lunoryx MyGame.app --save-id "$GAME_ID"
+    mkdir -m 700 "$HOME/Library/Application Support/AmiryxPlayer"
+    AMIRYX_SAVE_ROOT="$HOME/Library/Application Support/AmiryxPlayer" ./MyGame.app/Contents/MacOS/Game
+
+These are direct executable launches, not automatic provisioning from
+Finder. An unsupported root, lookup failure or unavailable exclusive lock
+leaves the Lua methods unavailable; there is no alternate write path.
+The slot format and filenames are identical; no automatic migration or
+transfer between machines is performed.
 
 The launcher is trusted to choose this directory and the publisher is
 trusted not to reuse IDs. Package authentication does not prevent a
@@ -69,6 +85,17 @@ the testing runtime for bounded offscreen player runs. It checks opt-in,
 a competing process holding the directory lock, binary payloads, a renamed
 and relocated game, a rebuild, backups and a separate game ID.
 
-Still pending: native Windows/macOS owner checks and locks, release-binary
-matrix, launcher/UI provisioning, broader filesystem and crash testing.
+The production regression uses the non-testing player. It builds twice
+with the same ID, removes the project, observes the lock from a separate
+process and checks byte-exact primary and backup records across relocation
+and rebuild. It terminates only the child it started after checking the
+save; this is not a graceful-quit or power-loss test.
+
+    python3 tools/test_release_slots.py ./engine
+    python3 tools/test_release_slots.py build/macos/Amiryx.app/Contents/MacOS/Amiryx
+
+Run the applicable command on its native platform. The macOS CI matrix
+must validate both Apple Silicon and Intel, including the APFS and ACL
+checks, before claiming support. Windows still reports unavailable.
+Launcher/UI provisioning, broader filesystem and crash testing are pending.
 This does not close P1-SAVE-01.

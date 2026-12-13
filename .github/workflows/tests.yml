@@ -60,6 +60,8 @@ jobs:
         run: SDL_VIDEODRIVER=offscreen LIBGL_ALWAYS_SOFTWARE=1 python3 tools/test_packed_easing.py ./engine ./engine-testing
       - name: Test relocated Linux player save slots
         run: python3 tools/test_player_slots.py ./engine-testing
+      - name: Test release player save slots on Linux
+        run: python3 tools/test_release_slots.py ./engine
       - name: Stress authenticated package budget boundaries
         run: python tools/test_package_stress.py ./engine --large
       - name: Measure portable kernels and physics against 1.0.1
@@ -395,6 +397,8 @@ jobs:
           build/GemTrail.app/Contents/MacOS/Game --verify-package
           python3 tools/test_packed_easing.py build/macos/Amiryx.app/Contents/MacOS/Amiryx ./engine-testing
           tar -czf 'build/macos-${{ matrix.architecture }}.tar.gz' -C build/macos Amiryx.app
+      - name: Test release player save slots in a relocated macOS app
+        run: python3 tools/test_release_slots.py build/macos/Amiryx.app/Contents/MacOS/Amiryx
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: amiryx-macos-${{ matrix.architecture }}
