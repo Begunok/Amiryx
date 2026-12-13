@@ -894,7 +894,8 @@
         "tests": [
           "tests/animation_tests.c",
           "tests/easing_integration_tests.h",
-          "tools/test_game_package.py"
+          "tools/test_game_package.py",
+          "tools/test_packed_easing.py"
         ],
         "validation": "docs/validation/v1.4.0-easing.md",
         "native_ci": "pending"

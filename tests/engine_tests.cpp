@@ -242,6 +242,7 @@ int main() {
     CheckV140PackageAuthentication();
     CheckProjectMigration();
     CheckEasingIntegration();
+    CheckEasingTimeline();
     // Exercise the same queued operation as the panel button, through
     // history and the native project writer/reader.
     for (bool region : {false,true}) {

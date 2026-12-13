@@ -56,6 +56,8 @@ jobs:
       - name: Test self-contained game and relocated resources
         run: |
           LUNORYX_TEST_RUNTIME="$PWD/engine-testing" LUNORYX_GAME_GUI=1 LUNORYX_GAME_SMOKE=1 SDL_VIDEODRIVER=offscreen LIBGL_ALWAYS_SOFTWARE=1 LUNORYX_CAPTURE_PATH="$PWD/build/game-linux.png" python3 tools/test_game_package.py ./engine
+      - name: Check all ten curves in the relocated Linux player
+        run: SDL_VIDEODRIVER=offscreen LIBGL_ALWAYS_SOFTWARE=1 python3 tools/test_packed_easing.py ./engine ./engine-testing
       - name: Test relocated Linux player save slots
         run: python3 tools/test_player_slots.py ./engine-testing
       - name: Stress authenticated package budget boundaries
@@ -302,6 +304,13 @@ jobs:
           $env:LUNORYX_CAPTURE_PATH=Join-Path $PWD 'build/game-windows.png'
           python tools/test_game_package.py ./engine.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Check all ten curves in the relocated Windows player
+        shell: pwsh
+        env:
+          GALLIUM_DRIVER: llvmpipe
+        run: |
+          python tools/test_packed_easing.py ./engine.exe ./engine-testing.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Verify no-credential Windows signing path
         shell: pwsh
         run: ./tools/sign_release_windows.ps1 -ArtifactRoot .
@@ -381,6 +390,7 @@ jobs:
           build/macos/Amiryx.app/Contents/MacOS/Amiryx --create-example build/mac-game.lunoryx
           build/macos/Amiryx.app/Contents/MacOS/Amiryx --build-game build/mac-game.lunoryx build/GemTrail.app
           build/GemTrail.app/Contents/MacOS/Game --verify-package
+          python3 tools/test_packed_easing.py build/macos/Amiryx.app/Contents/MacOS/Amiryx ./engine-testing
           tar -czf 'build/macos-${{ matrix.architecture }}.tar.gz' -C build/macos Amiryx.app
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
