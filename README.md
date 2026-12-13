@@ -7,8 +7,8 @@
 <p align="center">
   <a href="docs/release-notes-v1.4.0.md"><img src="https://img.shields.io/badge/version-1.4.0%20dev-blue" alt="Development version 1.4.0" /></a>
   <a href="#platforms"><img src="https://img.shields.io/badge/platforms-Windows%20%7C%20Linux%20%7C%20macOS-555" alt="Windows, Linux, macOS" /></a>
-  <a href="https://github.com/kittkanev/Amiryx/releases"><img src="https://img.shields.io/github/v/release/kittkanev/Amiryx?label=release" alt="Latest published release" /></a>
-  <a href="https://github.com/kittkanev/Amiryx/actions/workflows/tests.yml?query=branch%3Amain"><img src="https://github.com/kittkanev/Amiryx/actions/workflows/tests.yml/badge.svg?branch=main" alt="Main branch build and tests" /></a>
+  <a href="https://github.com/Begunok/Amiryx/releases"><img src="https://img.shields.io/github/v/release/Begunok/Amiryx?label=release" alt="Latest published release" /></a>
+  <a href="https://github.com/Begunok/Amiryx/actions/workflows/tests.yml?query=branch%3Amain"><img src="https://github.com/Begunok/Amiryx/actions/workflows/tests.yml/badge.svg?branch=main" alt="Main branch build and tests" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--only-blue" alt="GPL-3.0-only" /></a>
 </p>
 
@@ -16,16 +16,16 @@
 
 Amiryx Studio is an open-source 3D editor and game engine. Build a scene, model props, animate objects, write Lua, and export a standalone game from the same workspace.
 
-**1.4.0 is in development.** The **Releases** page links to the latest *published* build, which may be an older Lunoryx release. For the Amiryx source in `main`, see [build status](https://github.com/kittkanev/Amiryx/actions/workflows/tests.yml?query=branch%3Amain), [development notes](docs/release-notes-v1.4.0.md), and the [release checklist](docs/en/MAJOR-UPDATE.md).
+**1.4.0 is in development.** The **Releases** page links to the latest *published* build, which may be an older Lunoryx release. For the Amiryx source in `main`, see [build status](https://github.com/Begunok/Amiryx/actions/workflows/tests.yml?query=branch%3Amain), [development notes](docs/release-notes-v1.4.0.md), and the [release checklist](docs/en/MAJOR-UPDATE.md).
 
 <a id="platforms"></a>
 ## Platforms
 
 <table align="center">
 <tr>
-<td align="center"><img src="assets/platforms/windows.svg" height="65" alt="Windows" /><br/><strong>Windows x64</strong><br/><a href="https://github.com/kittkanev/Amiryx/releases/latest">Downloads</a></td>
-<td align="center"><img src="assets/platforms/linux.png" height="65" alt="Linux" /><br/><strong>Linux</strong><br/><a href="#build-linux">Build from source</a></td>
-<td align="center"><img src="assets/platforms/macos.png" height="65" alt="macOS" /><br/><strong>macOS 15+</strong><br/><a href="https://github.com/kittkanev/Amiryx/releases/latest">Downloads</a></td>
+<td align="center"><img src="assets/platforms/windows.svg" height="65" alt="Windows" /><br/><strong>Windows x64</strong><br/><a href="https://github.com/Begunok/Amiryx/releases/latest">Downloads</a></td>
+<td align="center"><img src="assets/platforms/linux.png" height="65" alt="Linux" /><br/><strong>Linux</strong><br/><a href="docs/linux-install.md">Ubuntu install</a> · <a href="#build-linux">Source</a></td>
+<td align="center"><img src="assets/platforms/macos.png" height="65" alt="macOS" /><br/><strong>macOS 15+</strong><br/><a href="https://github.com/Begunok/Amiryx/releases/latest">Downloads</a> · <a href="docs/en/INSTALL-MACOS.txt">macOS install</a></td>
 </tr>
 </table>
 
@@ -55,4 +55,4 @@ make -j2
 
 Run `make test test-integration test-physics test-rust` for core checks. Rendering uses OpenGL 2.1 compatibility; see the [English handbook](docs/en/README.md) or [Russian handbook](docs/ru/README.md) for graphics requirements and controls.
 
-[Report an issue](https://github.com/kittkanev/Amiryx/issues) · [Contributing](CONTRIBUTING.md) · [License](LICENSE) · [Artwork credits](assets/platforms/README.md)
+[Report an issue](https://github.com/Begunok/Amiryx/issues) · [Contributing](CONTRIBUTING.md) · [License](LICENSE) · [Artwork credits](assets/platforms/README.md)

@@ -109,6 +109,7 @@ jobs:
           for name in ['BUILD-SIGNING.json','SIGNING-PROVENANCE.json']:shutil.copy2(root/name,out/name)
           PY
           ditto -c -k --keepParent build/mac-signing/universal build/signed-macos/Amiryx-macos-universal.zip
+          python3 tools/test_macos_install.py build/signed-macos/Amiryx-macos-universal.zip universal
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: amiryx-macos-universal-signed

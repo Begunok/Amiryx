@@ -26,6 +26,31 @@ jobs:
         run: |
           make -j2 engine engine-testing tests/engine_tests
           LUNORYX_SKY_STEPS_RENDER=1 KEEP_TEST_GLB=1 make -j2 test-integration
+      - name: Package Ubuntu 24.04 desktop installer
+        run: |
+          sudo apt-get install -y --no-install-recommends dpkg-dev file desktop-file-utils
+          bash tools/package_linux.sh ./engine build/linux-package
+      - name: Install and open the desktop package in clean Ubuntu
+        run: |
+          docker run --rm \
+            -v "$PWD/build/linux-package:/package:ro" \
+            -v "$PWD/tools/test_linux_install.sh:/test_linux_install.sh:ro" \
+            ubuntu:24.04 bash -euxc '
+              export DEBIAN_FRONTEND=noninteractive
+              apt-get update
+              apt-get install -y --no-install-recommends xvfb xauth xdotool desktop-file-utils
+              cd /package
+              sha256sum -c Amiryx-Ubuntu-24.04-amd64.deb.sha256
+              apt-get install -y ./Amiryx-Ubuntu-24.04-amd64.deb
+              runuser -u nobody -- bash /test_linux_install.sh
+              apt-get remove -y amiryx-studio
+              test ! -x /usr/bin/amiryx-studio
+            '
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: amiryx-linux-ubuntu-24.04-amd64
+          path: build/linux-package/
+          if-no-files-found: error
       - name: Test Studio MCP and audio codecs
         run: python tools/test_mcp_capabilities.py ./engine && python tools/test_studio_mcp.py ./engine && python tools/test_audit_security.py ./engine && python tools/test_studio_audio.py
       - name: Test self-contained game and relocated resources
@@ -63,8 +88,10 @@ jobs:
       - name: Render startup artwork and enter the editor
         run: |
           mkdir -p build
-          timeout 30s env SDL_VIDEODRIVER=offscreen LIBGL_ALWAYS_SOFTWARE=1 TEST_TIMEOUT=2 AMIRYX_SPLASH_CAPTURE=build/amiryx-startup.png LUNORYX_CAPTURE_PATH=build/amiryx-after-startup.png ./engine-testing
+          timeout 30s env SDL_VIDEODRIVER=offscreen LIBGL_ALWAYS_SOFTWARE=1 TEST_TIMEOUT=2 AMIRYX_SPLASH_CAPTURE=build/amiryx-startup.png AMIRYX_SPINNER_CAPTURE=build/amiryx-startup-rotated.png LUNORYX_CAPTURE_PATH=build/amiryx-after-startup.png ./engine-testing
           test -s build/amiryx-startup.png
+          test -s build/amiryx-startup-rotated.png
+          ! cmp -s build/amiryx-startup.png build/amiryx-startup-rotated.png
           test -s build/amiryx-after-startup.png
       - name: Smoke test editor and timeout
         run: |
@@ -95,6 +122,7 @@ jobs:
             tests/test-scene.glb.validation.json
             build/studio-smoke.png
             build/amiryx-startup.png
+            build/amiryx-startup-rotated.png
             build/amiryx-after-startup.png
             build/gizmo-smoke.png
             build/modeling.png
@@ -318,6 +346,8 @@ jobs:
           ./engine --generate-package-key "$RUNNER_TEMP/lunoryx-package.key"
           export LUNORYX_PACKAGE_KEY_FILE="$RUNNER_TEMP/lunoryx-package.key"
           python3 tools/package_macos.py
+          ditto -c -k --keepParent build/macos/Amiryx.app build/mac-install.zip
+          python3 tools/test_macos_install.py build/mac-install.zip ${{ matrix.architecture }}
           build/macos/Amiryx.app/Contents/MacOS/Amiryx --mcp < /dev/null
           otool -L build/macos/Amiryx.app/Contents/MacOS/Amiryx
           build/macos/Amiryx.app/Contents/MacOS/Amiryx --create-example build/mac-game.lunoryx
@@ -343,6 +373,8 @@ jobs:
       - name: Merge both verified architectures
         run: |
           python3 tools/merge_macos.py build/mac-artifacts/macos-arm64.tar.gz build/mac-artifacts/macos-x86_64.tar.gz --output build/universal/Amiryx.app
+          cp docs/en/INSTALL-MACOS.txt build/universal/INSTALL-EN.txt
+          cp docs/ru/INSTALL-MACOS.txt build/universal/INSTALL-RU.txt
           python3 tools/generate_sbom.py --root build/universal --output build/universal/SBOM.cdx.json
           build/universal/Amiryx.app/Contents/MacOS/Amiryx --mcp < /dev/null
           codesign --verify --deep --strict build/universal/Amiryx.app
@@ -354,6 +386,7 @@ jobs:
           (root/'SHA256SUMS.txt').write_text(''.join(hashlib.sha256(f.read_bytes()).hexdigest()+'  '+f.relative_to(root).as_posix()+'\n' for f in sorted(root.rglob('*')) if f.is_file()))
           PYHASH
           ditto -c -k --keepParent build/universal build/Amiryx-macos-universal.zip
+          python3 tools/test_macos_install.py build/Amiryx-macos-universal.zip universal
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: amiryx-macos-universal

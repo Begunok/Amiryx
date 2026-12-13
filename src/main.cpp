@@ -971,6 +971,7 @@ static bool ExportGLBLocal(const std::vector<GameObject>& objects,const std::str
 #include "tests/game_gui_smoke.h"
 #include "assets/logo_data.h"
 #include "assets/splash_data.h"
+#include "assets/loading_data.h"
 #include "src/editor/startup_splash.h"
 #include "src/editor/editor_font.h"
 
@@ -1060,9 +1061,9 @@ int main(int argc, char* argv[]) {
     SDL_GL_MakeCurrent(window, gl_context);
     SDL_GL_SetSwapInterval(1);
     const char* splashCapture=TestEnvironment("AMIRYX_SPLASH_CAPTURE");
+    AmiryxStartupSplash startup(window);
     const bool shownSplash=!g_PlayerMode && (splashCapture || !TestEnvironment("TEST_TIMEOUT")) &&
-                           ShowAmiryxStartupSplash(window,splashCapture);
-    const Uint32 splashStart=SDL_GetTicks();
+                           startup.start(splashCapture);
 
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
@@ -1088,8 +1089,10 @@ int main(int argc, char* argv[]) {
 
     if(!g_ViewportTarget.Initialize()) {
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR,LUNORYX_NAME,"OpenGL framebuffer support is required. Please update your GPU driver.",window);
+        startup.close();
         g_ViewportTarget.Destroy();ImGui_ImplOpenGL3_Shutdown();ImGui_ImplSDL2_Shutdown();ImGui::DestroyContext();SDL_GL_DeleteContext(gl_context);SDL_DestroyWindow(window);SDL_Quit();return 1;
     }
+    if(shownSplash && !splashCapture) startup.draw(startup.elapsed());
     int logoWidth=0,logoHeight=0,channels=0;
     unsigned char* logo=stbi_load_from_memory(kLogoPng,int(sizeof(kLogoPng)),&logoWidth,&logoHeight,&channels,4);
     if(logo&&!g_PlayerMode) {
@@ -1140,8 +1143,17 @@ int main(int argc, char* argv[]) {
     if(std::getenv("LUNORYX_RENDER_LEGACY"))g_Preferences.CachedRenderer=false;
     // Initialization runs while the artwork is visible. Avoid a one-frame flash
     // on very fast machines, without waiting on launches that already took longer.
-    const Uint32 splashElapsed=SDL_GetTicks()-splashStart;
-    if(shownSplash && !splashCapture && splashElapsed<300) SDL_Delay(300-splashElapsed);
+    if(shownSplash) {
+        if(splashCapture) {
+            if(const char* second=TestEnvironment("AMIRYX_SPINNER_CAPTURE")) startup.draw(180,second);
+        } else {
+            for(Uint32 t=startup.elapsed(); t<300; t=startup.elapsed()) {
+                startup.draw(t);
+                if(Uint32 spent=startup.elapsed();spent<300) SDL_Delay(std::min(Uint32(16),300-spent));
+            }
+        }
+        startup.close();
+    }
     const Uint32 start_time = SDL_GetTicks();
     Uint32 lastRecovery=start_time;
     const uint64_t timeout_ms = ParseTestTimeoutMs(TestEnvironment("TEST_TIMEOUT"));

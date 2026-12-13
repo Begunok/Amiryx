@@ -1,0 +1,20 @@
+Amiryx Studio | macOS 15 or later
+
+1. Download Amiryx-macos-universal.zip for your version. The universal
+   archive supports both Apple silicon and Intel. An arm64-only preview
+   needs Apple silicon. Check Apple menu > About This Mac if unsure.
+2. Double-click the ZIP in Finder. Open the extracted folder. Drag
+   Amiryx.app to Applications. If you already have Amiryx, keep the old
+   copy until you have tested the new one. Do not merge app bundles.
+3. Open Applications > Amiryx. No Homebrew, compiler or separate SDL/Lua
+   installation is required.
+
+Check the source and build status first. A preview is not a stable release.
+In BUILD-SIGNING.json, ad_hoc means there is no verified publisher or
+Apple notarization. macOS may block this build. If blocked, stop and get
+a notarized build from the publisher. Do not disable Gatekeeper or remove
+quarantine. Only developer_id_notarized with publisher_verified=true
+indicates the publisher signing and notarization workflow succeeded.
+
+To uninstall, quit Amiryx and move the application to Trash. Keep your
+projects and backups separately.

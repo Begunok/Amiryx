@@ -7,8 +7,8 @@
 <p align="center">
   <a href="docs/release-notes-v1.4.0.md"><img src="https://img.shields.io/badge/version-1.4.0%20dev-blue" alt="Версия 1.4.0 в разработке" /></a>
   <a href="#platforms"><img src="https://img.shields.io/badge/platforms-Windows%20%7C%20Linux%20%7C%20macOS-555" alt="Windows, Linux, macOS" /></a>
-  <a href="https://github.com/kittkanev/Amiryx/releases"><img src="https://img.shields.io/github/v/release/kittkanev/Amiryx?label=release" alt="Последний опубликованный релиз" /></a>
-  <a href="https://github.com/kittkanev/Amiryx/actions/workflows/tests.yml?query=branch%3Amain"><img src="https://github.com/kittkanev/Amiryx/actions/workflows/tests.yml/badge.svg?branch=main" alt="Сборка и тесты main" /></a>
+  <a href="https://github.com/Begunok/Amiryx/releases"><img src="https://img.shields.io/github/v/release/Begunok/Amiryx?label=release" alt="Последний опубликованный релиз" /></a>
+  <a href="https://github.com/Begunok/Amiryx/actions/workflows/tests.yml?query=branch%3Amain"><img src="https://github.com/Begunok/Amiryx/actions/workflows/tests.yml/badge.svg?branch=main" alt="Сборка и тесты main" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--only-blue" alt="GPL-3.0-only" /></a>
 </p>
 
@@ -16,16 +16,16 @@
 
 Amiryx Studio — открытый 3D-редактор и игровой движок. Создавайте сцены и модели, анимируйте объекты, пишите скрипты на Lua и собирайте самостоятельные игры в одном редакторе.
 
-**1.4.0 в разработке.** На странице релизов доступна последняя *опубликованная* сборка, которая может ещё называться Lunoryx. Для текущего кода Amiryx в `main` смотрите [проверки сборки](https://github.com/kittkanev/Amiryx/actions/workflows/tests.yml?query=branch%3Amain), [заметки о версии](docs/release-notes-v1.4.0.md) и [список условий выпуска](docs/ru/MAJOR-UPDATE.md).
+**1.4.0 в разработке.** На странице релизов доступна последняя *опубликованная* сборка, которая может ещё называться Lunoryx. Для текущего кода Amiryx в `main` смотрите [проверки сборки](https://github.com/Begunok/Amiryx/actions/workflows/tests.yml?query=branch%3Amain), [заметки о версии](docs/release-notes-v1.4.0.md) и [список условий выпуска](docs/ru/MAJOR-UPDATE.md).
 
 <a id="platforms"></a>
 ## Платформы
 
 <table align="center">
 <tr>
-<td align="center"><img src="assets/platforms/windows.svg" height="65" alt="Windows" /><br/><strong>Windows x64</strong><br/><a href="https://github.com/kittkanev/Amiryx/releases/latest">Скачать</a></td>
-<td align="center"><img src="assets/platforms/linux.png" height="65" alt="Linux" /><br/><strong>Linux</strong><br/><a href="#build-linux">Собрать из исходников</a></td>
-<td align="center"><img src="assets/platforms/macos.png" height="65" alt="macOS" /><br/><strong>macOS 15+</strong><br/><a href="https://github.com/kittkanev/Amiryx/releases/latest">Скачать</a></td>
+<td align="center"><img src="assets/platforms/windows.svg" height="65" alt="Windows" /><br/><strong>Windows x64</strong><br/><a href="https://github.com/Begunok/Amiryx/releases/latest">Скачать</a></td>
+<td align="center"><img src="assets/platforms/linux.png" height="65" alt="Linux" /><br/><strong>Linux</strong><br/><a href="docs/linux-install.md#установка-предварительной-сборки">Установка на Ubuntu</a> · <a href="#build-linux">Исходники</a></td>
+<td align="center"><img src="assets/platforms/macos.png" height="65" alt="macOS" /><br/><strong>macOS 15+</strong><br/><a href="https://github.com/Begunok/Amiryx/releases/latest">Скачать</a> · <a href="docs/ru/INSTALL-MACOS.txt">Установка macOS</a></td>
 </tr>
 </table>
 
@@ -55,4 +55,4 @@ make -j2
 
 Базовые проверки: `make test test-integration test-physics test-rust`. Рендер использует OpenGL 2.1 compatibility. Требования и управление описаны в [русском руководстве](docs/ru/README.md) и [английском руководстве](docs/en/README.md).
 
-[Сообщить об ошибке](https://github.com/kittkanev/Amiryx/issues) · [Как внести вклад](CONTRIBUTING.md) · [Лицензия](LICENSE) · [Источники значков](assets/platforms/README.md)
+[Сообщить об ошибке](https://github.com/Begunok/Amiryx/issues) · [Как внести вклад](CONTRIBUTING.md) · [Лицензия](LICENSE) · [Источники значков](assets/platforms/README.md)
