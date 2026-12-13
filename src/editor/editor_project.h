@@ -340,7 +340,10 @@ static uint64_t CompleteDocumentHash(){
 static int g_PendingProjectAction=0;
 static std::string g_PendingProjectPath;
 static bool g_ExitRequested=false,g_OpenSaveAs=false;
-static void PerformProjectAction(){int action=g_PendingProjectAction;g_PendingProjectAction=0;if(action==1)g_ExitRequested=true;else if(action==2)LoadStudioProject(g_PendingProjectPath);else if(action==3){g_Objects.clear();g_SelectedObjectIndex=-1;}else if(action==4)CreateSampleGame();else if(action==5)g_ShowProjectPicker=true;}
+static void PerformProjectAction(){int action=g_PendingProjectAction;g_PendingProjectAction=0;if(action==1)g_ExitRequested=true;else if(action==2){
+    if(LoadStudioProject(g_PendingProjectPath) && !g_ProjectDirectory.empty() &&
+       NormalizePath(g_OpenedProject)==g_ProjectDirectory+"/project.lunoryx")RememberProject();
+}else if(action==3){g_Objects.clear();g_SelectedObjectIndex=-1;}else if(action==4)CreateSampleGame();else if(action==5)g_ShowProjectPicker=true;}
 static void RequestProjectAction(int action,const std::string& path=""){if(g_PhysicsRunning)StopSimulation();g_PendingProjectAction=action;g_PendingProjectPath=path;if(!ProjectDirty())PerformProjectAction();}
 static bool SaveCurrentProject(){return SaveStudioProject(g_OpenedProject.empty()?std::string(g_ProjectPath):g_OpenedProject);}
 static void RenderProjectDialogs(){

@@ -231,6 +231,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & ./asset_io_tests.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & ./project_library_tests.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tools/test_studio_mcp.py ./engine.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tools/test_mcp_capabilities.py ./engine.exe
@@ -380,7 +382,7 @@ jobs:
         run: rustup toolchain install 1.85.1 --profile minimal
       - name: Build native editor
         run: |
-          make -j2 -f Makefile.mac engine engine-testing test test-integration test-rust test-kernels test-physics test-workers
+          make -j2 -f Makefile.mac engine engine-testing test test-integration test-rust test-kernels test-physics test-workers test-project-library
       - name: Test native MCP and parser boundaries
         run: |
           python3 tools/test_studio_mcp.py ./engine

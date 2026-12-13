@@ -53,3 +53,23 @@ function on_update(dt)
     cube:property("finished", done)
 end
 ```
+
+### Saved project folders
+
+The Projects screen remembers a folder after creating or opening its project.
+You can also add an existing folder without opening it. Double-click a saved
+entry or select it and click **Open selected**. **Remove from list** never
+deletes files. If you moved a folder yourself, select **Reconnect** to update
+the list without moving anything.
+
+To move a project from Amiryx, save it, restart the editor, then select **Move
+files…** in the Projects screen without opening that project. Enter an unused
+folder path under an existing, ordinary directory on the same disk. Amiryx
+renames the whole folder, including scripts and assets. It never overwrites or
+merges with an existing folder, and won't copy and delete files across disks.
+
+For a different drive, close Amiryx and copy the entire project folder in your
+file manager. Keep the original. Start Amiryx, select the old entry, and choose
+**Reconnect** with the copied folder. Open the copy and check its scene,
+scripts and assets before deciding what to do with the original. Reconnect
+changes only the saved path; Amiryx does not delete either folder.

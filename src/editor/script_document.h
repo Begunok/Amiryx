@@ -24,6 +24,7 @@ static bool g_RequestRecovery=false;
 static bool SyncProjectFiles();
 static bool CreateProjectFolder(const std::string&,const std::string&,bool skySteps=false);
 static bool OpenProjectFolder(const std::string&);
+static void RememberProject();
 static void RenderProjectLauncher(float topBar);
 static std::string ChooseProjectDirectory();
 static std::string ChooseNativePath(bool,bool);
