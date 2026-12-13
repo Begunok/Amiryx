@@ -9,6 +9,7 @@ import plistlib
 import shutil
 import subprocess
 import tempfile
+import time
 
 from macos_bundle_checks import read_version
 from signing_policy import artifact_status
@@ -42,6 +43,32 @@ def validate_layout(root, universal, source_sha):
 
 def run(*args, **kwargs):
     subprocess.run(args, check=True, timeout=90, **kwargs)
+
+
+def launch_example(installed, sample, timeout=30):
+    if sample.exists():
+        raise ValueError('Launch proof path already exists')
+    # A short CLI invocation can exit before open -W attaches its process
+    # watcher. Wait for the app's output instead, not for that watcher.
+    run('/usr/bin/open', '-n', '-a', installed, '--args', '--create-example', sample)
+    deadline = time.monotonic() + timeout
+    while True:
+        try:
+            doc = json.loads(sample.read_text(encoding='utf-8'))
+        except FileNotFoundError as error:
+            if time.monotonic() >= deadline:
+                raise TimeoutError('Installed app did not write the example') from error
+            time.sleep(0.1)
+            continue
+        if (not isinstance(doc, dict) or doc.get('schema') != 4 or
+                doc.get('format_version') != 4 or
+                not isinstance(doc.get('game'), dict) or doc['game'].get('title') != 'Gem Trail' or
+                not isinstance(doc.get('objects'), list) or not any(
+                    isinstance(o, dict) and o.get('name') == 'Player' for o in doc['objects']) or
+                not isinstance(doc.get('scripts'), list) or not any(
+                    isinstance(s, dict) and s.get('name') == 'Collect.lua' and s.get('code') for s in doc['scripts'])):
+            raise ValueError('Installed app did not create the expected example')
+        return
 
 
 def main():
@@ -78,10 +105,7 @@ def main():
         # Launch Services resolves the installed bundle by path. A fresh
         # example proves the app actually ran, not just that open returned.
         sample = base / 'Launch proof.lunoryx'
-        run('/usr/bin/open', '-n', '-W', '-a', installed, '--args', '--create-example', sample)
-        doc = json.loads(sample.read_text(encoding='utf-8'))
-        if doc.get('schema') != 4 or not doc.get('objects') or not doc.get('scripts'):
-            raise ValueError('Installed app did not create the expected example')
+        launch_example(installed, sample)
         run(binary, '--mcp', stdin=subprocess.DEVNULL)
         print(f'PASS: extracted, relocated, signature checked and launched via open on {platform.machine()}; '
               f'slices={",".join(arches)}, publisher_verified={verified}')
