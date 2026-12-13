@@ -1,10 +1,38 @@
 #pragma once
+#ifdef LUNORYX_TESTING
+#include "mesh_depth_smoke.h"
+#endif
 struct SelectionSmoke {
   bool Enabled=false,Passed=false,Done=false;int Phase=0,Frame=0;
   ImVec2 A,B;
-  void Initialize(){if(!Enabled)return;g_PhysicsRunning=false;g_Objects.clear();for(int i=0;i<2;++i){g_Objects.emplace_back("Selection "+std::to_string(i));g_Objects.back().Position[0]=i==0?-2.f:2.f;g_Objects.back().Position[1]=.5f;}g_SelectedObjectIndex=-1;g_Modeling.Edit=false;g_Selection.Tool=1;g_Preferences.RenderQuality=0;g_SimulationRunning=false;}
-  void Input(float distance,float pitch,float yaw,const float target[3]){
+#ifdef LUNORYX_TESTING
+  MeshDepthSmoke Depth;
+#endif
+  void Initialize(){if(!Enabled)return;
+#ifdef LUNORYX_TESTING
+    const char* mode=TestEnvironment("LUNORYX_SELECTION_SMOKE");
+    if (mode && std::strcmp(mode,"depth")==0) {
+      try {
+        if (g_PlayerMode || !TestEnvironment("TEST_TIMEOUT") || !g_OpenedProject.empty() ||
+            !g_ProjectDirectory.empty()) throw std::runtime_error("need a fresh timed editor");
+        Depth.Initialize();
+      } catch (const std::exception& e) {
+        Done=true;
+        std::cerr << "FAIL: viewport depth setup: " << e.what() << "\n";
+      }
+      return;
+    }
+#endif
+    g_PhysicsRunning=false;g_Objects.clear();for(int i=0;i<2;++i){g_Objects.emplace_back("Selection "+std::to_string(i));g_Objects.back().Position[0]=i==0?-2.f:2.f;g_Objects.back().Position[1]=.5f;}g_SelectedObjectIndex=-1;g_Modeling.Edit=false;g_Selection.Tool=1;g_Preferences.RenderQuality=0;g_SimulationRunning=false;}
+  void Input(float distance,float& pitch,float& yaw,const float target[3]){
     if(!Enabled||Done||g_Studio.SceneSize.x<10)return;
+#ifdef LUNORYX_TESTING
+    if (Depth.Enabled) {
+      pitch = yaw = 0;
+      Depth.Input(distance,target,Done,Passed);
+      return;
+    }
+#endif
     auto& io=ImGui::GetIO();io.ConfigInputTrickleEventQueue=false;
     ++Frame;StudioMatrix view,projection;StudioCameraMatrices(distance,pitch,yaw,target,g_Studio.SceneSize.x/g_Studio.SceneSize.y,g_Preferences.Fov,g_Preferences.FarClip,view,projection);auto vp=StudioMultiply(projection,view);
     if(Phase==0||Phase==1){int i=Phase;auto& o=g_Objects[size_t(i)];auto p=StudioProjectPoint(vp,{o.Position[0],o.Position[1],o.Position[2]},g_Studio.SceneMin.x,g_Studio.SceneMin.y,g_Studio.SceneSize.x,g_Studio.SceneSize.y);A=ImVec2(p.X-22,p.Y-22);B=ImVec2(p.X+22,p.Y+22);g_Selection.Tool=Phase==0?1:2;io.AddKeyEvent(ImGuiMod_Shift,Phase==1);if(Phase==1)A=B=ImVec2(p.X,p.Y);}

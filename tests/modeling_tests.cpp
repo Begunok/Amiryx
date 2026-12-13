@@ -235,6 +235,34 @@ static void TestVertexStamp() {
     }
     std::cout << "PASS: masked linear vertex stamp, repeat blend, bounds and atomic rejection\n";
 }
+static void TestCutBorders() {
+    // Loop crosses (1,4); Knife joins (0,4). Neither crosses (3,4).
+    StudioMesh m;
+    m.Positions={0,0,0, 1,0,0, 2,0,0, 0,1,0, 1,1,0, 2,1,0, .5f,2,0, .5f,1,1};
+    m.Faces={{0,1,4,3},{1,2,5,4},{3,4,6}};
+    Model::Triangulate(m);
+    for (bool knife:{false,true}) {
+        auto preview=[&](const StudioMesh &mesh) {
+            return knife ? Model::PreviewKnife(mesh,Model::Edge(0,4))
+                         : Model::PreviewLoopCut(mesh,Model::Edge(1,4));
+        };
+        const auto cut=preview(m);
+        assert(cut.Mesh.Faces[2]==m.Faces[2] && cut.Mesh.Indices.size()==(knife?15u:27u));
+        for (bool third:{false,true}) {
+            auto bad=m;
+            if (third) bad.Faces.push_back({4,3,7});
+            else bad.Faces[2]={4,3,6};
+            Model::Triangulate(bad);
+            const auto before=bad;
+            bool rejected=false;
+            try {preview(bad);}
+            catch (const std::runtime_error &) {rejected=true;}
+            assert(rejected && before.Faces==bad.Faces && before.Positions==bad.Positions &&
+                   before.Indices==bad.Indices && before.Normals==bad.Normals);
+        }
+    }
+    std::cout << "PASS: loop and knife accept adjacent triangle, reject reversed or three-face borders\n";
+}
 static void TestLoopCut() {
     StudioMesh original;
     original.Positions={0,0,0, 1,0,0, 2,0,0, 0,1,0, 1,1,0, 2,1,0};
@@ -458,6 +486,7 @@ int main(){
     TestSelectedVertexColor();
     TestVertexStamp();
     TestVertexStroke();
+    TestCutBorders();
     TestLoopCut();
     TestKnife();
     TestSelectedBevel();

@@ -367,30 +367,47 @@ inline void CheckCutQuad(const StudioMesh &m, const std::vector<uint32_t> &face)
     if (!(Dot(n,Cross(e[i],e[(i+1)%4]))>length*scale2*1e-7))
       throw std::runtime_error("Loop cut requires convex quads");
 }
-inline MeshCutResult PreviewLoopCut(const StudioMesh &source, uint64_t seed) {
-  Check(source);
-  struct Side { uint32_t Face, Start; };
-  std::map<uint64_t,std::vector<Side>> incidence;
+struct CutSide { uint32_t Face, Start; };
+using CutIncidence=std::map<uint64_t,std::vector<CutSide>>;
+// Loop traversal needs all edges. Knife only needs its target's boundary.
+inline CutIncidence IndexCutEdges(const StudioMesh &source,const std::vector<uint32_t> &boundary={}) {
+  CutIncidence incidence;
+  for (size_t j=0;j<boundary.size();++j)
+    incidence.emplace(Edge(boundary[j],boundary[(j+1)%boundary.size()]),std::vector<CutSide>{});
   size_t corners=0;
   for (uint32_t i=0;i<source.Faces.size();++i) {
     const auto &f=source.Faces[i];
     corners+=f.size();
-    if (corners>65536) throw std::runtime_error("Loop preview exceeds 65536 mesh corners");
-    for (uint32_t j=0;j<f.size();++j)
-      incidence[Edge(f[j],f[(j+1)%f.size()])].push_back({i,j});
+    if (corners>65536) throw std::runtime_error("Cut preview exceeds 65536 mesh corners");
+    for (uint32_t j=0;j<f.size();++j) {
+      const auto edge=Edge(f[j],f[(j+1)%f.size()]);
+      if (boundary.empty() || incidence.count(edge)) incidence[edge].push_back({i,j});
+    }
   }
+  return incidence;
+}
+// Validate every border of a face being split, not just the crossed edges.
+// A boundary is allowed; two users must be different faces with opposite winding.
+inline void CheckCutBorders(const StudioMesh &source,const std::vector<uint32_t> &face,
+                            const CutIncidence &incidence) {
+  for (size_t i=0;i<face.size();++i) {
+    const auto &sides=incidence.at(Edge(face[i],face[(i+1)%face.size()]));
+    if (sides.size()>2) throw std::runtime_error("Cut face touches a nonmanifold edge");
+    if (sides.size()==2 && (sides[0].Face==sides[1].Face ||
+        source.Faces[sides[0].Face][sides[0].Start]==source.Faces[sides[1].Face][sides[1].Start]))
+      throw std::runtime_error("Cut face requires consistent winding along its edges");
+  }
+}
+inline MeshCutResult PreviewLoopCut(const StudioMesh &source, uint64_t seed) {
+  Check(source);
+  const auto incidence=IndexCutEdges(source);
   std::map<uint32_t,uint32_t> cuts;
   std::set<uint64_t> seen{seed};
   std::vector<uint64_t> pending{seed};
   for (size_t cursor=0;cursor<pending.size();++cursor) {
     const auto entry=incidence.find(pending[cursor]);
     if (entry==incidence.end()) throw std::runtime_error("Choose a valid mesh edge");
-    const auto &sides=entry->second;
-    if (sides.size()>2) throw std::runtime_error("Loop cut cannot cross a nonmanifold edge");
-    if (sides.size()==2 && (sides[0].Face==sides[1].Face ||
-        source.Faces[sides[0].Face][sides[0].Start]==source.Faces[sides[1].Face][sides[1].Start]))
-      throw std::runtime_error("Loop cut requires consistent face winding");
-    for (const auto &side:sides) {
+    for (const auto &side:entry->second) {
       const auto &f=source.Faces[side.Face];
       const uint32_t j=side.Start;
       const auto inserted=cuts.emplace(side.Face,j);
@@ -401,6 +418,7 @@ inline MeshCutResult PreviewLoopCut(const StudioMesh &source, uint64_t seed) {
       }
       if (cuts.size()>1024) throw std::runtime_error("Loop cut exceeds 1024 faces");
       CheckCutQuad(source,f);
+      CheckCutBorders(source,f,incidence);
       const auto opposite=Edge(f[(j+2)%4],f[(j+3)%4]);
       if (seen.insert(opposite).second) pending.push_back(opposite);
     }
@@ -481,6 +499,7 @@ inline MeshCutResult PreviewKnife(const StudioMesh &source, uint64_t endpoints) 
   const auto &f=source.Faces[target];
   const size_t n=f.size();
   if (n<4 || n>256) throw std::runtime_error("Knife supports faces with 4 to 256 corners");
+  CheckCutBorders(source,f,IndexCutEdges(source,f));
   using V=std::array<double,3>;
   auto difference=[&](size_t i,size_t j)->V {
     const auto p=Point(source,f[i]), q=Point(source,f[j]);

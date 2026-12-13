@@ -1233,7 +1233,7 @@
     {
       "id": "P1-MODEL-02",
       "phase": "P1",
-      "status": "open",
+      "status": "partial",
       "title": {
         "ru": "Loop cut и knife",
         "en": "Loop cut and knife"
@@ -1250,7 +1250,13 @@
         "ru": "Closed/open/non-manifold topology, vertex/edge hits, canceled preview, triangulation и undo.",
         "en": "Closed/open/nonmanifold topology, vertex/edge hits, canceled preview, triangulation/undo."
       },
-      "origin_ids": []
+      "origin_ids": [],
+      "evidence": {
+        "tests": ["tests/modeling_tests.cpp", "tests/engine_tests.cpp"],
+        "validation": "docs/validation/loop-cut.md",
+        "knife_validation": "docs/validation/knife.md",
+        "pending": "Knife edge-interior hits, depth-tested picking and native validation."
+      }
     },
     {
       "id": "P1-MODEL-03",

@@ -101,6 +101,15 @@ jobs:
         run: xvfb-run -a -s '-screen 0 1440x900x24' python3 tools/test_window_chrome.py ./engine
       - name: Choose both first-run languages and reopen the editor
         run: xvfb-run -a -s '-screen 0 1440x900x24' python3 tools/test_first_launch_language.py ./engine
+      - name: Check P paint and V snap against viewport depth
+        run: |
+          set -eo pipefail
+          profile="$(mktemp -d)"
+          trap 'rm -rf -- "$profile"' EXIT
+          timeout 45s env HOME="$profile" XDG_DATA_HOME="$profile" TMPDIR="$profile" \
+            SDL_VIDEODRIVER=offscreen LIBGL_ALWAYS_SOFTWARE=1 TEST_TIMEOUT=30 \
+            LUNORYX_SELECTION_SMOKE=depth ./engine-testing | tee "$profile/depth.log"
+          grep -Fq 'PASS: viewport depth, P paint and V snap' "$profile/depth.log"
       - name: Smoke test editor and timeout
         run: |
           mkdir -p build

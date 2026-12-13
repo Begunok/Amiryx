@@ -19,9 +19,11 @@ Triangulation and normals are regenerated. If the diagonal changes
 the triangulation, interpolated values inside the face may look different.
 
 Only a single strictly convex, planar, simple polygon of 4–256 corners
-is supported. Endpoints must identify exactly one face. The mesh may
-have at most 65,536 polygon corners. This is not a freehand knife or
-a multi-face cut. It does not insert points into edges: the current
+is supported. Endpoints must identify exactly one face. Each edge of
+that face must be open or shared with one oppositely wound neighbor,
+as for [loop cut](loop-cut.md). This is not a whole-mesh manifold test.
+The mesh may have at most 65,536 polygon corners. This is not a freehand
+knife or a multi-face cut. It does not insert points into edges: the current
 triangulator can remove collinear points on neighboring faces, so an
 edge-interior cut could leave a T-junction.
 
@@ -30,8 +32,10 @@ edge-interior cut could leave a T-junction.
 Modeling fixtures cover a pentagon in both winding directions,
 nonadjacent endpoints, retained attributes, duplicate candidate faces,
 an existing edge, invalid or missing vertices, nonplanar, concave and
-self-intersecting polygons. The headless editor fixture injects **K**,
-**Escape** and **Enter** into the viewport. It checks cancel without
-history, stale preview rejection, one undo/redo, a neighboring quad and
-native save/reopen. These checks do not drive a native window, verify
+self-intersecting polygons. The headless ImGui fixture selects projected
+vertices by click and Shift-click in X-ray mode. **K** then **Enter**
+on a face bordering a three-face edge leaves the scene and history
+unchanged. Valid cuts cover **Escape**, stale preview rejection,
+one undo/redo, a neighboring quad and saved triangle indices after
+reopening. These checks do not drive a native window, verify
 line appearance or measure interactive latency.

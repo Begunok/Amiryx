@@ -435,11 +435,10 @@ int main() {
         }
         Model::SetEditable(object,surface);
         if (bevel) g_Modeling.Selected={0};
-        else if (knife) g_Modeling.Selected={0,4};
-        else g_Modeling.Selected={3}; // sorted edge (1,4)
         g_ObjectHistory.Clear();
         const auto before=StudioSceneFingerprint(g_Objects);
         const float target[3]={1,.5f,0};
+        const float distance=bevel?16.f:8.f;
         ImGui::CreateContext();
         auto &io=ImGui::GetIO();
         io.IniFilename=nullptr;
@@ -454,15 +453,64 @@ int main() {
         g_Selection.Tool=0;
         const bool oldXRay=g_Selection.XRay;
         g_Selection.XRay=true;
-        auto key=[&](ImGuiKey button) {
-            io.AddKeyEvent(button,true);
+        auto frame=[&]() {
             ImGui::NewFrame();
             ImGui::Begin("Loop cut viewport");
-            DrawModelSelection(16,0,0,target);
+            DrawModelSelection(distance,0,0,target);
             ImGui::End();
             ImGui::EndFrame();
+        };
+        auto key=[&](ImGuiKey button) {
+            io.AddKeyEvent(button,true);
+            frame();
             io.AddKeyEvent(button,false);
         };
+        if (!bevel) {
+            // Pick the actual vertices / edge in the X-ray viewport, without a gizmo.
+            const auto priorMode=g_Studio.TransformMode;
+            g_Studio.TransformMode=0;
+            StudioMatrix view,projection;
+            StudioCameraMatrices(distance,0,0,target,800.f/600.f,g_Preferences.Fov,g_Preferences.FarClip,view,projection);
+            const auto clip=StudioMultiply(projection,StudioMultiply(view,StudioObjectMatrix(object)));
+            auto click=[&](Vec3 point,bool shift) {
+                const auto hit=StudioProjectPoint(clip,point,0,0,800,600);
+                assert(hit.Valid);
+                // The edge midpoint projects to (400,300); a midpoint-only hit test must miss.
+                if (!knife) assert(std::abs(hit.Y-300.f)>12.f);
+                io.AddKeyEvent(ImGuiMod_Shift,shift);
+                io.AddMousePosEvent(hit.X,hit.Y);
+                io.AddMouseButtonEvent(0,true);
+                frame();
+                io.AddMouseButtonEvent(0,false);
+                io.AddKeyEvent(ImGuiMod_Shift,false);
+                frame();
+            };
+            if (knife) {
+                click(Model::Point(surface,0),false);
+                click(Model::Point(surface,4),true);
+                assert((g_Modeling.Selected==std::set<uint32_t>{0,4}));
+            } else {
+                click({1,.25f,0},false);
+                assert(g_Modeling.Selected.size()==1);
+                const auto edge=g_Modeling.Edges.at(*g_Modeling.Selected.begin());
+                assert(edge.first==1 && edge.second==4);
+            }
+            // Edge (3,4) borders the cut face but is not crossed by either cut.
+            auto ambiguous=surface;
+            Model::AppendVertex(ambiguous,surface,3,{.5f,2,0});
+            Model::AppendVertex(ambiguous,surface,3,{.5f,1,1});
+            ambiguous.Faces.push_back({3,4,6});
+            ambiguous.Faces.push_back({4,3,7});
+            ambiguous.FaceMaterials.insert(ambiguous.FaceMaterials.end(),{0,1});
+            Model::SetEditable(object,ambiguous);
+            const auto unchanged=StudioSceneFingerprint(g_Objects);
+            key(previewKey);
+            assert(g_Modeling.CutLines.empty() && !g_ModelBusy && g_ObjectHistory.States.empty());
+            key(ImGuiKey_Enter);
+            assert(!g_ModelBusy && g_ObjectHistory.States.empty() && StudioSceneFingerprint(g_Objects)==unchanged);
+            Model::SetEditable(object,surface);
+            g_Studio.TransformMode=priorMode;
+        }
         key(previewKey);
         assert(g_Modeling.CutLines.size()==(bevel?4u:knife?1u:2u) && StudioSceneFingerprint(g_Objects)==before);
         key(ImGuiKey_Escape);
@@ -495,15 +543,17 @@ int main() {
             assert(cut.Faces.size()==4 && cut.Positions.size()==27 && cut.Seams.size()==2);
             assert(cut.Colors[18]==.5f && cut.Colors[19]==.75f && cut.UV[13]==.5f);
         }
+        const auto committed=StudioSceneFingerprint(g_Objects);
         assert(g_ObjectHistory.Undo(g_Objects) && StudioSceneFingerprint(g_Objects)==before);
         assert(!g_ObjectHistory.Undo(g_Objects));
-        assert(g_ObjectHistory.Redo(g_Objects) && g_Objects[0].Faces==cut.Faces);
+        assert(g_ObjectHistory.Redo(g_Objects) && StudioSceneFingerprint(g_Objects)==committed);
         assert(SaveStudioProject(path));
         g_Objects.clear();
         assert(LoadStudioProject(path));
         const auto loaded=Model::Editable(g_Objects[0]);
         assert(loaded.Faces==cut.Faces && loaded.Seams==cut.Seams && loaded.Positions==cut.Positions &&
-               loaded.UV==cut.UV && loaded.Colors==cut.Colors && loaded.FaceMaterials==cut.FaceMaterials);
+               loaded.Indices==cut.Indices && loaded.UV==cut.UV && loaded.Colors==cut.Colors &&
+               loaded.FaceMaterials==cut.FaceMaterials);
         std::remove(path);
         g_Modeling=ModelingState();
         std::cout << "PASS: viewport " << (bevel?"edge bevel":knife?"knife":"loop")
