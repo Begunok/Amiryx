@@ -83,14 +83,18 @@ inline void FillVertexColors(StudioMesh &m, const std::set<uint32_t> &selection,
   for (auto v : selection)
     std::copy(rgb.begin(), rgb.end(), m.Colors.begin() + size_t(v) * 3);
 }
-// One local-space linear RGB stamp. Distance is measured from the selected
-// center vertex, not along edges; every masked vertex is visited only once.
-inline void StampVertexColors(StudioMesh &mesh, const std::set<uint32_t> &mask,
-                              uint32_t center, const std::array<float,3> &rgb,
-                              float radius, float strength) {
+// Paint once per vertex using the closest point on the snapped polyline.
+inline bool VertexStrokeFits(size_t samples,size_t vertices) {
+  return samples && samples<=256 && vertices && vertices<=2000000/samples;
+}
+inline void StrokeVertexColors(StudioMesh &mesh, const std::set<uint32_t> &mask,
+                               const std::vector<uint32_t> &path,
+                               const std::array<float,3> &rgb,float radius,float strength) {
   Check(mesh);
-  if (!mask.count(center) || *mask.rbegin() >= mesh.Positions.size()/3)
-    throw std::runtime_error("Choose a brush center in the vertex mask");
+  if (!VertexStrokeFits(path.size(),mask.size()) || *mask.rbegin()>=mesh.Positions.size()/3)
+    throw std::runtime_error("Invalid paint mask or stroke exceeds work limit");
+  for (auto center:path)
+    if (!mask.count(center)) throw std::runtime_error("Brush center outside the vertex mask");
   if (!std::isfinite(radius) || radius < .0001f || radius > 10000.f ||
       !std::isfinite(strength) || strength <= 0.f || strength > 1.f)
     throw std::runtime_error("Invalid brush radius or strength");
@@ -100,11 +104,25 @@ inline void StampVertexColors(StudioMesh &mesh, const std::set<uint32_t> &mask,
   // No changes until all inputs have passed validation.
   if (mesh.Colors.empty()) mesh.Colors.assign(mesh.Positions.size(),1.f);
   for (auto vertex : mask) {
-    double squared = 0;
-    for (size_t k=0;k<3;++k) {
-      const double d = double(mesh.Positions[size_t(vertex)*3+k]) -
-                       mesh.Positions[size_t(center)*3+k];
-      squared += d*d;
+    double squared=double(radius)*radius;
+    for (size_t i=0;i<std::max<size_t>(1,path.size()-1);++i) {
+      const auto a=path[i], b=path[std::min(i+1,path.size()-1)];
+      double d[3],e[3],along=0,length2=0;
+      for (size_t k=0;k<3;++k) {
+        const double start=mesh.Positions[size_t(a)*3+k];
+        d[k]=double(mesh.Positions[size_t(vertex)*3+k])-start;
+        e[k]=double(mesh.Positions[size_t(b)*3+k])-start;
+        along+=d[k]*e[k];
+        length2+=e[k]*e[k];
+      }
+      const double t=length2>0?std::max(0.,std::min(1.,along/length2)):0.;
+      double distance2=0;
+      for (size_t k=0;k<3;++k) {
+        const double delta=d[k]-t*e[k];
+        distance2+=delta*delta;
+      }
+      squared=std::min(squared,distance2);
+      if (squared==0) break;
     }
     if (squared >= double(radius)*radius) continue;
     const double weight = strength * (1. - std::sqrt(squared)/radius);
@@ -113,6 +131,11 @@ inline void StampVertexColors(StudioMesh &mesh, const std::set<uint32_t> &mask,
       channel = float((1.-weight)*channel + weight*rgb[k]);
     }
   }
+}
+inline void StampVertexColors(StudioMesh &mesh,const std::set<uint32_t> &mask,
+                              uint32_t center,const std::array<float,3> &rgb,
+                              float radius,float strength) {
+  StrokeVertexColors(mesh,mask,{center},rgb,radius,strength);
 }
 enum class MoveFalloff { Off, Linear, Smooth };
 inline void MoveElements(StudioMesh &mesh, const std::set<uint32_t> &selected,
@@ -322,7 +345,7 @@ inline uint32_t AppendVertex(StudioMesh &out, const StudioMesh &source,
 }
 // A single midpoint cut across a complete quad strip. Traverse *all*
 // incidences of each cut edge so a partial strip cannot leave T-junctions.
-struct LoopCutResult {
+struct MeshCutResult {
   StudioMesh Mesh;
   std::vector<std::pair<Vec3,Vec3>> Lines;
 };
@@ -344,7 +367,7 @@ inline void CheckCutQuad(const StudioMesh &m, const std::vector<uint32_t> &face)
     if (!(Dot(n,Cross(e[i],e[(i+1)%4]))>length*scale2*1e-7))
       throw std::runtime_error("Loop cut requires convex quads");
 }
-inline LoopCutResult PreviewLoopCut(const StudioMesh &source, uint64_t seed) {
+inline MeshCutResult PreviewLoopCut(const StudioMesh &source, uint64_t seed) {
   Check(source);
   struct Side { uint32_t Face, Start; };
   std::map<uint64_t,std::vector<Side>> incidence;
@@ -382,7 +405,7 @@ inline LoopCutResult PreviewLoopCut(const StudioMesh &source, uint64_t seed) {
       if (seen.insert(opposite).second) pending.push_back(opposite);
     }
   }
-  LoopCutResult result;
+  MeshCutResult result;
   auto &out=result.Mesh;
   out=source;
   out.Normals.clear();
@@ -427,6 +450,216 @@ inline LoopCutResult PreviewLoopCut(const StudioMesh &source, uint64_t seed) {
   const auto topology=out.Faces;
   Triangulate(out);
   if (out.Faces!=topology) throw std::runtime_error("Loop cut would remove polygon corners");
+  return result;
+}
+// Exact vertex-to-vertex Knife. The endpoints must determine one face
+// unambiguously, and cannot already be joined anywhere in the mesh.
+inline MeshCutResult PreviewKnife(const StudioMesh &source, uint64_t endpoints) {
+  Check(source);
+  const uint32_t a=uint32_t(endpoints>>32), b=uint32_t(endpoints);
+  if (a==b || a>=source.Positions.size()/3 || b>=source.Positions.size()/3)
+    throw std::runtime_error("Knife requires two distinct existing vertices");
+  size_t target=source.Faces.size(), corners=0;
+  for (size_t fi=0;fi<source.Faces.size();++fi) {
+    const auto &face=source.Faces[fi];
+    corners+=face.size();
+    if (corners>65536) throw std::runtime_error("Knife preview exceeds 65536 mesh corners");
+    bool hasA=false,hasB=false;
+    for (size_t k=0;k<face.size();++k) {
+      hasA|=face[k]==a;
+      hasB|=face[k]==b;
+      if (Edge(face[k],face[(k+1)%face.size()])==Edge(a,b))
+        throw std::runtime_error("Knife endpoints already share an edge");
+    }
+    if (hasA && hasB) {
+      if (target!=source.Faces.size())
+        throw std::runtime_error("Knife endpoints share more than one face");
+      target=fi;
+    }
+  }
+  if (target==source.Faces.size()) throw std::runtime_error("Knife endpoints must share a face");
+  const auto &f=source.Faces[target];
+  const size_t n=f.size();
+  if (n<4 || n>256) throw std::runtime_error("Knife supports faces with 4 to 256 corners");
+  using V=std::array<double,3>;
+  auto difference=[&](size_t i,size_t j)->V {
+    const auto p=Point(source,f[i]), q=Point(source,f[j]);
+    return {{double(p.x)-q.x,double(p.y)-q.y,double(p.z)-q.z}};
+  };
+  auto dot=[](const V &u,const V &v){return u[0]*v[0]+u[1]*v[1]+u[2]*v[2];};
+  auto cross=[](const V &u,const V &v)->V {
+    return {{u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]}};
+  };
+  double scale2=0;
+  for (size_t i=1;i<n;++i) {
+    const auto d=difference(i,0);
+    scale2=std::max(scale2,dot(d,d));
+  }
+  const auto normal=cross(difference(1,0),difference(2,0));
+  const double length=std::sqrt(dot(normal,normal));
+  if (length<=scale2*1e-10) throw std::runtime_error("Degenerate knife face");
+  // Every other corner must be strictly inside each edge's half-plane.
+  // Local turn tests alone would admit a self-intersecting star.
+  for (size_t i=0;i<n;++i) {
+    if (std::abs(dot(normal,difference(i,0)))>length*std::sqrt(scale2)*1e-6)
+      throw std::runtime_error("Knife requires a planar face");
+    const auto j=(i+1)%n;
+    const auto edge=difference(j,i);
+    for (size_t k=0;k<n;++k)
+      if (k!=i && k!=j && dot(normal,cross(edge,difference(k,i)))<=length*scale2*1e-10)
+        throw std::runtime_error("Knife requires a strictly convex simple face");
+  }
+  const auto ia=size_t(std::find(f.begin(),f.end(),a)-f.begin());
+  const auto ib=size_t(std::find(f.begin(),f.end(),b)-f.begin());
+  auto arc=[&](size_t start,size_t end) {
+    std::vector<uint32_t> path;
+    for (size_t i=start;i!=end;i=(i+1)%n) path.push_back(f[i]);
+    path.push_back(f[end]);
+    return path;
+  };
+  MeshCutResult result;
+  result.Lines.emplace_back(Point(source,a),Point(source,b));
+  auto &out=result.Mesh;
+  out=source;
+  out.Faces[target]=arc(ia,ib);
+  out.Faces.push_back(arc(ib,ia));
+  if (!source.FaceMaterials.empty()) out.FaceMaterials.push_back(source.FaceMaterials[target]);
+  Check(out);
+  const auto expected=out.Faces;
+  Triangulate(out);
+  if (out.Faces!=expected) throw std::runtime_error("Knife would remove polygon corners");
+  return result;
+}
+// Restrict both the source and result to small, simple convex solids.
+// Every polygon is a supporting plane; the strict tests reject coplanar
+// subdivisions, self-intersecting loops, flat folds and ambiguous caps.
+inline void CheckBevelSolid(const StudioMesh &m) {
+  Check(m);
+  const size_t count=m.Positions.size()/3;
+  if (count<4 || count>512 || m.Faces.size()>512)
+    throw std::runtime_error("Bevel needs a small solid (at most 512 vertices after bevel)");
+  std::set<std::pair<uint32_t,uint32_t>> directed;
+  std::vector<unsigned> degree(count);
+  double scale=0;
+  auto delta=[&](uint32_t a,uint32_t b){return Subtract(Point(m,a),Point(m,b));};
+  auto length=[](Vec3 v){return std::sqrt(double(Dot(v,v)));};
+  for (uint32_t i=1;i<count;++i) scale=std::max(scale,length(delta(i,0)));
+  const double eps=scale*2e-6;
+  int orientation=0;
+  for (const auto &f:m.Faces) {
+    std::set<uint32_t> corners(f.begin(),f.end());
+    if (f.size()>64 || corners.size()!=f.size() || f.size()==count)
+      throw std::runtime_error("Bevel needs simple faces of at most 64 corners");
+    auto n=Cross(delta(f[1],f[0]),delta(f[2],f[0]));
+    const double area=length(n);
+    if (!(area>scale*scale*1e-8)) throw std::runtime_error("Degenerate bevel face");
+    n=Mul(n,float(1/area));
+    for (uint32_t i=0;i<count;++i) {
+      const auto d=Dot(n,delta(i,f[0]));
+      if (corners.count(i)) {
+        if (std::abs(d)>eps) throw std::runtime_error("Bevel requires planar faces");
+      } else {
+        if (!orientation) orientation=d>0?1:-1;
+        if (!(d*orientation>eps))
+          throw std::runtime_error("Bevel needs a convex solid without flat subdivisions");
+      }
+    }
+    for (size_t j=0;j<f.size();++j) {
+      const auto a=f[j], b=f[(j+1)%f.size()];
+      if (!directed.emplace(a,b).second || ++degree[a]>3)
+        throw std::runtime_error("Bevel needs consistent winding and three edges per vertex");
+      const auto e=delta(b,a);
+      for (auto k:f)
+        if (k!=a && k!=b && !(Dot(n,Cross(e,delta(k,a)))>eps*length(e)))
+          throw std::runtime_error("Bevel needs simple strictly convex polygons");
+    }
+  }
+  for (auto d:degree) if (d!=3) throw std::runtime_error("Bevel needs three edges per vertex");
+  for (auto edge:directed) if (!directed.count({edge.second,edge.first}))
+    throw std::runtime_error("Bevel needs a closed oriented mesh");
+  if (count+m.Faces.size()!=directed.size()/2+2)
+    throw std::runtime_error("Bevel needs one closed convex shell");
+  for (auto seam:m.Seams) if (!directed.count({uint32_t(seam>>32),uint32_t(seam)}))
+    throw std::runtime_error("Invalid bevel seam");
+}
+inline MeshCutResult PreviewEdgeBevel(const StudioMesh &source,uint64_t seed,float width) {
+  CheckBevelSolid(source);
+  const uint32_t a=uint32_t(seed>>32),b=uint32_t(seed);
+  if (!(width>=.0001f && width<=10000.f) || a>=b || b>=source.Positions.size()/3)
+    throw std::runtime_error("Invalid bevel width or edge");
+  MeshCutResult result;
+  auto &out=result.Mesh;
+  out=source;
+  out.Normals.clear();
+  const auto axis=Unit(Subtract(Point(source,b),Point(source,a)));
+  std::map<std::pair<uint32_t,uint32_t>,uint32_t> split;
+  // Reuse the endpoint indices on the forward face. Add two on its
+  // opposite. All four samples come from the original, unmodified mesh.
+  auto sample=[&](uint32_t end,uint32_t neighbor,bool duplicate) {
+    const auto offset=Subtract(Point(source,neighbor),Point(source,end));
+    const auto perpendicular=Cross(offset,axis);
+    const double t=width/std::sqrt(double(Dot(perpendicular,perpendicular)));
+    if (!(t>0 && t<=.45)) throw std::runtime_error("Reduce bevel width (45% of side reach maximum)");
+    const auto id=duplicate?AppendVertex(out,source,end,Point(source,end)):end;
+    auto blend=[&](std::vector<float> &dest,const std::vector<float> &src,size_t channels) {
+      if (!src.empty()) for (size_t k=0;k<channels;++k)
+        dest[id*channels+k]=float((1-t)*src[end*channels+k]+t*src[neighbor*channels+k]);
+    };
+    blend(out.Positions,source.Positions,3);
+    blend(out.UV,source.UV,2);
+    blend(out.Colors,source.Colors,3);
+    split.emplace(std::make_pair(end,neighbor),id);
+    return id;
+  };
+  uint32_t x=0,y=0;
+  size_t materialFace=source.Faces.size();
+  for (size_t i=0;i<source.Faces.size();++i) {
+    const auto &f=source.Faces[i];
+    for (size_t j=0;j<f.size();++j) {
+      const size_t next=(j+1)%f.size();
+      if (Edge(f[j],f[next])!=seed) continue;
+      const bool reverse=f[j]==b;
+      auto &side=out.Faces[i];
+      side[j]=sample(f[j],f[(j+f.size()-1)%f.size()],reverse);
+      side[next]=sample(f[next],f[(next+1)%f.size()],reverse);
+      if (reverse) {y=side[j];x=side[next];}
+      else materialFace=i;
+    }
+  }
+  if (split.size()!=4 || materialFace==source.Faces.size())
+    throw std::runtime_error("Select an existing solid edge");
+  for (size_t i=0;i<source.Faces.size();++i) {
+    const auto &f=source.Faces[i];
+    for (size_t j=0;j<f.size();++j) {
+      const auto v=f[j],prev=f[(j+f.size()-1)%f.size()],next=f[(j+1)%f.size()];
+      if ((v!=a && v!=b) || Edge(prev,v)==seed || Edge(next,v)==seed) continue;
+      auto &cap=out.Faces[i];
+      cap[j]=split.at({v,prev});
+      cap.insert(cap.begin()+j+1,split.at({v,next}));
+      break;
+    }
+  }
+  out.Faces.push_back({b,a,x,y});
+  if (!source.FaceMaterials.empty()) out.FaceMaterials.push_back(source.FaceMaterials[materialFace]);
+  out.Seams.clear();
+  for (auto seam:source.Seams) {
+    if (seam==seed) {
+      out.Seams.push_back(seed);
+      out.Seams.push_back(Edge(x,y));
+    } else {
+      auto u=uint32_t(seam>>32),v=uint32_t(seam);
+      if (u==a || u==b) u=split.at({u,v});
+      else if (v==a || v==b) v=split.at({v,u});
+      out.Seams.push_back(Edge(u,v));
+    }
+  }
+  CheckBevelSolid(out);
+  const auto expected=out.Faces;
+  Triangulate(out);
+  if (out.Faces!=expected) throw std::runtime_error("Bevel would lose polygon corners");
+  const auto &rail=out.Faces.back();
+  for (size_t j=0;j<4;++j)
+    result.Lines.emplace_back(Point(out,rail[j]),Point(out,rail[(j+1)%4]));
   return result;
 }
 inline void Replicate(StudioMesh &m, const StudioModifier &mod) {

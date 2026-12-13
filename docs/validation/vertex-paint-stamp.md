@@ -1,36 +1,57 @@
-# Vertex Paint: single-click stamp
+# Vertex Paint: click or drag
 
 On a visible mesh with an empty modifier stack, open **Mesh Edit / Modifiers
-→ Edit mesh → Vertices**. Bake geometry nodes before editing. Press **Esc**
-in the viewport to return to the point tool, then select vertices to form
-the paint mask. **Select all** lets the brush reach the whole mesh.
+→ Edit mesh → Vertices**. Bake geometry nodes first. Press **Esc** in the
+viewport to return to the point tool, then select vertices to form the
+paint mask. **Select all** lets the brush reach the whole mesh.
 
 Choose **Vertex color (linear RGB)**, **Brush radius (local)** and
-**Brush strength**. Hold **P** and left-click a selected vertex marked
-by a pink ring. The ring marks only the center target, not the radius.
-Click again to build color without reselecting. Holding or dragging the
-mouse does not produce more stamps. Each changed stamp is one undo step.
-**V** takes precedence for snapping if both keys are held.
+**Brush strength**. Hold **P** and press the left mouse button on a selected
+vertex marked by a pink ring. The ring marks the target, not the radius.
+Click for a single stamp or drag across other selected vertices for a
+continuous path. The pink line previews the path, not the final colors.
+Release the mouse inside the viewport while still holding **P** to paint.
+Each changed gesture is one undo step. Repeat to build up the color.
 
-The center must be within 12 viewport pixels of the pointer and pass
-the normal viewport depth test. Without a depth buffer no center is
-offered unless X-Ray is enabled. Depth filters only the center. All
-selected vertices inside the local 3D sphere can be affected, including
-occluded vertices or separate islands. Object scaling does not change
-the local radius, which is bounded to 0.0001–10000 mesh units.
+Press **Esc** during the drag to discard it. Leaving the viewport,
+releasing **P** early, changing the mask or switching tools cancels the
+draft. A changed scene invalidates the pending paint on release. No colors
+are written or history captured before release. **V** takes precedence
+over starting a paint gesture.
 
-The brush interpolates the existing linear RGB multiplier toward the
-chosen color by strength × (1 − distance / radius), starting from white
-when no vertex colors exist. The strength slider ranges from 0.001 to 1.
-At or beyond the radius the color stays unchanged. This is vertex
-painting, not a texture layer, surface-distance brush or continuous stroke.
+## Influence and limits
+
+A sampled center must be within 12 viewport pixels of the pointer and
+pass the viewport depth test. Without a depth buffer no center is offered
+unless X-Ray is enabled. Depth filters only the sampled centers. These
+are connected with straight local-space segments, even across gaps.
+The brush can reach occluded or disconnected **selected** vertices inside
+the radius. It does not follow a surface, paint a texture or project an
+arbitrary mouse position onto a face.
+
+Each masked vertex blends once toward the chosen linear RGB multiplier by
+strength × (1 − closest distance to path / radius), starting from white
+if no colors exist. Pausing or going back over the path in the same gesture
+does not layer extra paint. Radius: 0.0001–10000 local units; strength
+slider: 0.001–1. At or beyond the radius the color stays unchanged.
+
+During drag the tool samples at most 120 times per second plus an optional
+final point on release. It skips consecutive duplicates. Above 256 samples
+or 2,000,000 samples × masked vertices, the whole gesture is cancelled.
 
 ## Validation
 
-The modeling fixture checks falloff, repeat blending, geometry and
-attribute preservation, bounds and invalid inputs. The editor fixture
-injects P and mouse events into the ImGui viewport with a scaled mesh.
-It checks missing-depth rejection, X-Ray, mask retention, two separate
-clicks, no auto-repeat, per-click undo/redo, native save/reopen and the
-actual float values in exported GLB COLOR_0. It does not evaluate native
-window input, real GPU occlusion, or rendered color appearance.
+Core fixtures check point and segment falloff, repeated samples, mask,
+bounds and invalid input. The headless editor fixture injects P and mouse
+events into a scaled mesh, checking click, drag, cancellation, stale scene
+rejection, per-gesture undo/redo, native save/reopen and exact GLB COLOR_0.
+It does not drive a native window, verify GPU occlusion or measure total
+viewport latency.
+
+For a kernel-only timing sample, from the project root on Linux run:
+
+    g++ -I. -O2 -std=c++11 benchmarks/vertex_stroke.cpp -o /tmp/amiryx-stroke
+    /tmp/amiryx-stroke
+
+This measures 11 runs over 8,000 masked vertices and 250 samples, not
+selection, depth readback, history snapshots, background dispatch or rendering.

@@ -301,6 +301,134 @@ static void TestLoopCut() {
     assert(rejected && strip.Faces.size()==1025 && strip.Positions.size()==1026*6);
     std::cout << "PASS: open and closed loop cuts, shared mids, seams, UV, colors and rejection\n";
 }
+static void TestSelectedBevel() {
+    StudioMesh box;
+    box.Positions={0,0,0, 1,0,0, 1,1,0, 0,1,0, 0,0,1, 1,0,1, 1,1,1, 0,1,1};
+    box.Faces={{3,2,1,0},{4,5,6,7},{0,1,5,4},{1,2,6,5},{2,3,7,6},{3,0,4,7}};
+    box.FaceMaterials={0,0,1,0,1,0};
+    box.Seams={Model::Edge(0,1),Model::Edge(0,3),Model::Edge(1,5)};
+    box.Colors=box.Positions;
+    for (size_t i=0;i<8;++i) box.UV.insert(box.UV.end(),{box.Positions[3*i+1],box.Positions[3*i+2]});
+    const auto seed=Model::Edge(0,1);
+    auto result=Model::PreviewEdgeBevel(box,seed,.25f);
+    const auto &m=result.Mesh;
+    assert(result.Lines.size()==4 && m.Faces.size()==7 && m.Positions.size()==30);
+    assert(m.Colors==m.Positions && m.UV[1]==.25f && m.UV[18]==.25f);
+    assert(m.FaceMaterials.back()==1 && m.Seams.size()==4);
+    assert((m.Seams==std::vector<uint64_t>{seed,Model::Edge(8,9),Model::Edge(9,3),Model::Edge(1,5)}));
+    for (int winding=0;winding<2;++winding) {
+        for (auto &f:box.Faces) std::reverse(f.begin(),f.end());
+        for (const auto &f:box.Faces) for (size_t j=0;j<f.size();++j) {
+            const auto edge=Model::Edge(f[j],f[(j+1)%f.size()]);
+            const auto cut=Model::PreviewEdgeBevel(box,edge,.25f).Mesh;
+            std::map<uint64_t,int> count;
+            for (const auto &side:cut.Faces) for (size_t i=0;i<side.size();++i)
+                ++count[Model::Edge(side[i],side[(i+1)%side.size()])];
+            assert(count.size()==15);
+            for (auto entry:count) assert(entry.second==2);
+            GameObject object("Single edge");
+            Model::ToObject(object,cut);
+            assert(std::abs(Volume(object)-.96875)<1e-6);
+            assert(cut.Colors==cut.Positions);
+        }
+    }
+    for (int i=0;i<10;++i) {
+        auto bad=box;
+        auto edge=seed;
+        float width=.25f;
+        if (i==0) bad.Faces.pop_back();
+        if (i==1) std::reverse(bad.Faces[0].begin(),bad.Faces[0].end());
+        if (i==2) width=.46f;
+        if (i==3) width=std::numeric_limits<float>::quiet_NaN();
+        if (i==4) edge=Model::Edge(0,2);
+        if (i==5) bad.Positions[3]=0;
+        if (i==6) bad.Positions[2]=.1f;
+        if (i==7) bad.Faces.push_back(bad.Faces[0]);
+        if (i==8) bad.Seams.push_back(Model::Edge(0,2));
+        if (i==9) width=0;
+        bad.FaceMaterials.clear();
+        bool rejected=false;
+        try { Model::PreviewEdgeBevel(bad,edge,width); } catch(const std::runtime_error &) {rejected=true;}
+        assert(rejected);
+    }
+    GameObject fresh("Default cube");
+    auto solid=Model::Editable(fresh);
+    Model::Polygonize(solid);
+    const auto &face=solid.Faces.front();
+    auto native=Model::PreviewEdgeBevel(solid,Model::Edge(face[0],face[1]),.1f);
+    assert(native.Mesh.Faces.size()==7);
+    StudioMesh tetra;
+    tetra.Positions={0,0,0, 1,0,0, 0,1,0, 0,0,1};
+    tetra.Faces={{0,2,1},{0,1,3},{1,2,3},{0,3,2}};
+    auto diagonal=Model::PreviewEdgeBevel(tetra,Model::Edge(1,2),.1f);
+    assert(diagonal.Mesh.Faces.size()==5 && diagonal.Mesh.Positions.size()==18);
+    assert(diagonal.Mesh.UV.empty() && diagonal.Mesh.Colors.empty() && diagonal.Mesh.FaceMaterials.empty());
+    std::cout << "PASS: selected bevel all cube edges, both windings, volume, attributes and atomic rejection\n";
+}
+static void TestKnife() {
+    StudioMesh original;
+    original.Positions={0,0,1, 2,0,1, 3,1,1, 1,3,1, 0,1,1};
+    original.Faces={{0,1,2,3,4}};
+    original.Seams={Model::Edge(0,1),Model::Edge(3,4)};
+    original.FaceMaterials={7};
+    original.UV={0,0, .5f,0, 1,.5f, .5f,1, 0,.5f};
+    Model::FillVertexColors(original,{1,3},{.25f,.75f,.5f});
+    Model::Triangulate(original);
+    auto result=Model::PreviewKnife(original,Model::Edge(3,1));
+    const auto &m=result.Mesh;
+    assert(result.Lines.size()==1 && m.Faces.size()==2 && m.Indices.size()==9);
+    assert((m.Faces[0]==std::vector<uint32_t>{1,2,3}));
+    assert((m.Faces[1]==std::vector<uint32_t>{3,4,0,1}));
+    assert((m.FaceMaterials==std::vector<uint32_t>{7,7}));
+    assert(m.UV==original.UV && m.Colors==original.Colors && m.Seams==original.Seams &&
+           m.Positions==original.Positions && original.Faces.size()==1);
+    auto reverse=original;
+    std::reverse(reverse.Faces[0].begin(),reverse.Faces[0].end());
+    auto reversed=Model::PreviewKnife(reverse,Model::Edge(1,3));
+    assert(reversed.Mesh.Faces.size()==2 && reversed.Mesh.Normals[2]<0);
+    for(int kind=0;kind<9;++kind) {
+        auto bad=original;
+        auto edge=Model::Edge(1,3);
+        if(kind==0) edge=Model::Edge(0,4);
+        if(kind==1) edge=Model::Edge(1,1);
+        if(kind==2) edge=Model::Edge(0,99);
+        if(kind==3) bad.Positions[11]=1.1f;
+        if(kind==4) bad.Positions[6]=.5f;
+        if(kind==5) bad.Faces[0]={0,2,4,1,3};
+        if(kind==6) {bad.Faces.push_back({1,2,3,4});bad.FaceMaterials.push_back(7);}
+        if(kind==7) {bad.Faces.push_back({1,3,4});bad.FaceMaterials.push_back(7);}
+        if(kind==8) {bad.Faces[0]={0,1,2,4};}
+        const auto before=bad;
+        bool rejected=false;
+        try { Model::PreviewKnife(bad,edge); }
+        catch (const std::runtime_error&) {rejected=true;}
+        assert(rejected && before.Positions==bad.Positions && before.Faces==bad.Faces &&
+               before.Indices==bad.Indices && before.UV==bad.UV && before.Colors==bad.Colors &&
+               before.Seams==bad.Seams && before.FaceMaterials==bad.FaceMaterials);
+    }
+    std::cout << "PASS: exact knife diagonal, winding, attributes, ambiguity and atomic rejection\n";
+}
+static void TestVertexStroke() {
+    StudioMesh original;
+    original.Positions={0,0,0, 2,0,0, 1,.5f,0, 1,0,0, 1,1,0, 1,.25f,0};
+    const std::set<uint32_t> mask={0,1,2,3,4};
+    auto m=original;
+    Model::StrokeVertexColors(m,mask,{0,1,1,0},{0,.5f,1},1.f,.5f);
+    assert(m.Colors[0]==.5f && m.Colors[3]==.5f && m.Colors[6]==.75f &&
+           m.Colors[9]==.5f && m.Colors[12]==1.f && m.Colors[15]==1.f);
+    auto simple=original;
+    Model::StrokeVertexColors(simple,mask,{0,1},{0,.5f,1},1.f,.5f);
+    assert(m.Colors==simple.Colors);
+    for(const auto &bad:std::vector<std::vector<uint32_t>>{{},{0,5},{0,99},std::vector<uint32_t>(257,0)}) {
+        auto mesh=original;
+        bool rejected=false;
+        try {Model::StrokeVertexColors(mesh,mask,bad,{1,0,0},1.f,1.f);}
+        catch(const std::runtime_error&) {rejected=true;}
+        assert(rejected && mesh.Colors.empty());
+    }
+    assert(Model::VertexStrokeFits(250,8000) && !Model::VertexStrokeFits(251,8000));
+    std::cout << "PASS: continuous polyline, closest influence, duplicate samples and stroke limits\n";
+}
 static void TestSelectedVertexColor() {
     StudioMesh m;
     m.Positions={0,0,0, 1,0,0, 0,1,0};
@@ -329,7 +457,10 @@ int main(){
     TestProportionalMove();
     TestSelectedVertexColor();
     TestVertexStamp();
+    TestVertexStroke();
     TestLoopCut();
+    TestKnife();
+    TestSelectedBevel();
     GameObject cube("Cube");auto mesh=Model::FromObject(cube);Model::Polygonize(mesh);assert(mesh.Faces.size()==6);Model::ToObject(cube,mesh);assert(std::abs(Volume(cube)-1)<1e-6);
     auto original=cube;StudioModifier array;array.Type=StudioModifier::Array;array.Offset[0]=2;Model::AddModifier(cube,array);assert(cube.Faces.size()==12&&cube.BaseMesh.Faces.size()==6);Model::ApplyModifiers(cube);assert(cube.Modifiers.empty());
     GameObject other("Other");other.Position[0]=.5f;auto u=Model::Boolean(original,other,0),d=Model::Boolean(original,other,1),i=Model::Boolean(original,other,2);assert(std::abs(Volume(u)-1.5)<1e-5&&std::abs(Volume(d)-.5)<1e-5&&std::abs(Volume(i)-.5)<1e-5);

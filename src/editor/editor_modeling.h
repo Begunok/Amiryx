@@ -2,7 +2,19 @@
 #include <chrono>
 #include <functional>
 #include <future>
+struct VertexStrokeDraft {
+  uint64_t Object=0, Fingerprint=0;
+  int LastFrame=0;
+  double LastSample=0;
+  bool XRay=false;
+  std::set<uint32_t> Mask;
+  std::vector<uint32_t> Path;
+  std::array<float,3> Color={};
+  float Radius=0, Strength=0;
+};
+enum class MeshCutKind { Loop, Knife, Bevel };
 struct ModelingState {
+  VertexStrokeDraft Stroke;
   bool Edit = false;
   int Mode = 0;
   uint64_t Object = 0;
@@ -10,6 +22,8 @@ struct ModelingState {
   float BrushRadius = 1.f, BrushStrength = .5f;
   std::vector<std::pair<Vec3,Vec3>> CutLines;
   uint64_t CutSeed = 0, CutFingerprint = 0;
+  MeshCutKind CutKind=MeshCutKind::Loop;
+  float EdgeWidth=.1f, PreviewWidth=0;
   std::set<uint32_t> Selected;
   std::vector<std::pair<uint32_t, uint32_t>> Edges;
 };
@@ -93,43 +107,59 @@ QueueSelectedMesh(const std::function<void(GameObject &)> &operation,
     throw std::runtime_error("Selected object no longer exists");
   }, preserveSelection);
 }
-static bool LoopCutSeed(uint64_t &edge) {
-  if (!g_Modeling.Edit || g_Modeling.Mode!=1 || g_Modeling.Selected.size()!=1 ||
+static bool MeshCutSeed(uint64_t &edge, bool knife) {
+  if (!g_Modeling.Edit || g_Modeling.Mode!=(knife?0:1) || g_Modeling.Selected.size()!=(knife?2u:1u) ||
       g_ModelBusy || g_PhysicsRunning || g_AnimationPreview || g_SelectedObjectIndex<0 ||
       size_t(g_SelectedObjectIndex)>=g_Objects.size()) return false;
   const auto &o=g_Objects[size_t(g_SelectedObjectIndex)];
   const auto index=*g_Modeling.Selected.begin();
   if (!o.Visible || !o.GeometryNodes.empty() || !o.Modifiers.empty() ||
-      o.Id!=g_Modeling.Object || index>=g_Modeling.Edges.size()) return false;
+      o.Id!=g_Modeling.Object) return false;
+  if (knife) {
+    edge=Model::Edge(index,*g_Modeling.Selected.rbegin());
+    return true;
+  }
+  if (index>=g_Modeling.Edges.size()) return false;
   const auto &e=g_Modeling.Edges[index];
   edge=Model::Edge(e.first,e.second);
   return true;
 }
-static void CancelLoopCut() { g_Modeling.CutLines.clear(); }
-static void BeginLoopCut() {
-  CancelLoopCut();
+static void CancelMeshCut() { g_Modeling.CutLines.clear(); }
+static Model::MeshCutResult BuildMeshCut(const StudioMesh &mesh,uint64_t seed,MeshCutKind kind,float width) {
+  if (kind==MeshCutKind::Bevel) return Model::PreviewEdgeBevel(mesh,seed,width);
+  return kind==MeshCutKind::Knife?Model::PreviewKnife(mesh,seed):Model::PreviewLoopCut(mesh,seed);
+}
+static void BeginMeshCut(MeshCutKind kind) {
+  const bool knife=kind==MeshCutKind::Knife;
+  CancelMeshCut();
   uint64_t seed=0;
-  if (!LoopCutSeed(seed)) return;
+  if (!MeshCutSeed(seed,knife)) return;
   try {
-    auto preview=Model::PreviewLoopCut(Model::Editable(g_Objects[size_t(g_SelectedObjectIndex)]),seed);
+    const auto mesh=Model::Editable(g_Objects[size_t(g_SelectedObjectIndex)]);
+    auto preview=BuildMeshCut(mesh,seed,kind,g_Modeling.EdgeWidth);
+    g_Modeling.CutKind=kind;
+    g_Modeling.PreviewWidth=g_Modeling.EdgeWidth;
     g_Modeling.CutLines=std::move(preview.Lines);
     g_Modeling.CutSeed=seed;
     g_Modeling.CutFingerprint=StudioSceneFingerprint(g_Objects);
   } catch (const std::exception &error) {
-    AppendConsole(std::string("Loop cut: ")+error.what()+"\n");
+    AppendConsole(std::string(knife?"Knife: ":kind==MeshCutKind::Bevel?"Edge bevel: ":"Loop cut: ")+error.what()+"\n");
   }
 }
-static void ApplyLoopCut() {
+static void ApplyMeshCut() {
   if (g_Modeling.CutLines.empty()) return;
-  CancelLoopCut();
+  CancelMeshCut();
   uint64_t seed=0;
-  if (!LoopCutSeed(seed) || seed!=g_Modeling.CutSeed ||
+  if (!MeshCutSeed(seed,g_Modeling.CutKind==MeshCutKind::Knife) || seed!=g_Modeling.CutSeed ||
       StudioSceneFingerprint(g_Objects)!=g_Modeling.CutFingerprint) {
-    AppendConsole("Loop cut cancelled because the scene or selection changed.\n");
+    AppendConsole("Mesh cut cancelled because the scene or selection changed.\n");
     return;
   }
-  QueueSelectedMesh([seed](GameObject &object) {
-    auto result=Model::PreviewLoopCut(Model::Editable(object),seed);
+  const auto kind=g_Modeling.CutKind;
+  const float width=g_Modeling.PreviewWidth;
+  QueueSelectedMesh([seed,kind,width](GameObject &object) {
+    const auto mesh=Model::Editable(object);
+    auto result=BuildMeshCut(mesh,seed,kind,width);
     Model::ToObject(object,result.Mesh);
   });
 }
@@ -175,22 +205,58 @@ static void QueueFillSelectedVertexColors(const std::array<float, 3> &rgb) {
     Model::SetEditable(o, std::move(mesh));
   });
 }
-static void QueueVertexStamp(uint32_t center) {
-  if (!g_Modeling.Edit || g_Modeling.Mode != 0 || !g_Modeling.Selected.count(center) ||
-      g_ModelBusy || g_PhysicsRunning || g_AnimationPreview || g_SelectedObjectIndex < 0 ||
-      size_t(g_SelectedObjectIndex) >= g_Objects.size()) return;
-  const auto &o = g_Objects[size_t(g_SelectedObjectIndex)];
-  if (!o.Visible || !o.GeometryNodes.empty() || !o.Modifiers.empty() ||
-      o.Id != g_Modeling.Object || o.Vertices.empty()) return;
-  const auto mask = g_Modeling.Selected;
-  const auto rgb = g_Modeling.VertexColor;
-  const float radius = g_Modeling.BrushRadius, strength = g_Modeling.BrushStrength;
-  QueueSelectedMesh([mask,center,rgb,radius,strength](GameObject &object) {
-    auto mesh = Model::Editable(object);
-    Model::StampVertexColors(mesh,mask,center,rgb,radius,strength);
-    // Color only: keep normals, topology and the mask for subsequent clicks.
-    object.VertexColors = std::move(mesh.Colors);
-  }, true);
+static void CancelVertexStroke() { g_Modeling.Stroke=VertexStrokeDraft(); }
+static void UpdateVertexStroke(const GameObject &o,bool found,uint32_t nearest) {
+  auto &stroke=g_Modeling.Stroke;
+  const bool release=ImGui::IsMouseReleased(0);
+  if (ImGui::IsKeyPressed(ImGuiKey_Escape,false) || ImGui::GetIO().AppFocusLost ||
+      (!ImGui::IsMouseDown(0) && !release)) {
+    CancelVertexStroke();
+    return;
+  }
+  if (ImGui::IsMouseClicked(0)) {
+    CancelVertexStroke();
+    if (!found || !g_Modeling.Selected.count(nearest)) return;
+    stroke.Object=o.Id;
+    stroke.Fingerprint=StudioSceneFingerprint(g_Objects);
+    stroke.Mask=g_Modeling.Selected;
+    stroke.XRay=g_Selection.XRay;
+    stroke.Radius=g_Modeling.BrushRadius;
+    stroke.Strength=g_Modeling.BrushStrength;
+    stroke.Color=g_Modeling.VertexColor;
+  } else if (stroke.Path.empty()) return;
+  if (stroke.Object!=o.Id || stroke.Mask!=g_Modeling.Selected || stroke.XRay!=g_Selection.XRay ||
+      stroke.Color!=g_Modeling.VertexColor || stroke.Radius!=g_Modeling.BrushRadius ||
+      stroke.Strength!=g_Modeling.BrushStrength || *stroke.Mask.rbegin()>=o.Vertices.size()/3) {
+    CancelVertexStroke();
+    return;
+  }
+  stroke.LastFrame=ImGui::GetFrameCount();
+  if (found && (stroke.Path.empty() ||
+      (stroke.Path.back()!=nearest && (release || ImGui::GetTime()-stroke.LastSample>=1./120.)))) {
+    if (!Model::VertexStrokeFits(stroke.Path.size()+1,stroke.Mask.size())) {
+      CancelVertexStroke();
+      AppendConsole("Paint stroke cancelled: use a shorter path or a smaller selection.\n");
+      return;
+    }
+    stroke.Path.push_back(nearest);
+    stroke.LastSample=ImGui::GetTime();
+  }
+  if (!release) return;
+  if (stroke.Fingerprint!=StudioSceneFingerprint(g_Objects)) {
+    CancelVertexStroke();
+    AppendConsole("Paint stroke cancelled because the scene changed.\n");
+    return;
+  }
+  // Release is the only commit point; no preview has modified scene or history.
+  auto request=std::move(stroke);
+  CancelVertexStroke();
+  QueueSelectedMesh([request=std::move(request)](GameObject &object) {
+    auto mesh=Model::Editable(object);
+    Model::StrokeVertexColors(mesh,request.Mask,request.Path,request.Color,
+                              request.Radius,request.Strength);
+    object.VertexColors=std::move(mesh.Colors);
+  },true);
 }
 static void QueueMoveElements(const std::array<float, 3> &delta,
                               Model::MoveFalloff mode, float radius) {
@@ -223,7 +289,8 @@ static void QueueSnapElements(uint32_t a, uint32_t b) {
 }
 static void ToggleModelEdit() {
   if(g_ModelBusy||g_PhysicsRunning||g_AnimationPreview)return;
-  CancelLoopCut();
+  CancelMeshCut();
+  CancelVertexStroke();
   if(g_Modeling.Edit){g_Modeling.Edit=false;g_Modeling.Selected.clear();g_Selection.Dragging=false;return;}
   if(g_SelectedObjectIndex<0||size_t(g_SelectedObjectIndex)>=g_Objects.size())return;
   auto& o=g_Objects[size_t(g_SelectedObjectIndex)];if(!o.GeometryNodes.empty())return;
@@ -302,17 +369,27 @@ static void RenderModelTools() {
         SelectMeshBoundaryEdges();
       if (ImGui::IsItemHovered())
         ImGui::SetTooltip("Find edges used by exactly one face. Interior and nonmanifold edges are not selected.");
-      if (g_Modeling.Mode==1) {
+      if (g_Modeling.Mode==0 || g_Modeling.Mode==1) {
+        const bool knife=g_Modeling.Mode==0;
         uint64_t seed=0;
-        ImGui::BeginDisabled(!LoopCutSeed(seed));
-        if (ImGui::Button("Preview loop cut (L)")) BeginLoopCut();
+        ImGui::BeginDisabled(!MeshCutSeed(seed,knife));
+        if (ImGui::Button(knife?"Preview knife (K)":"Preview loop cut (L)")) BeginMeshCut(knife?MeshCutKind::Knife:MeshCutKind::Loop);
+        if (!knife) {
+          if (ImGui::DragFloat("Edge width (local)",&g_Modeling.EdgeWidth,.005f,.0001f,10000.f,"%.4f",ImGuiSliderFlags_AlwaysClamp) &&
+              g_Modeling.CutKind==MeshCutKind::Bevel) CancelMeshCut();
+          if (ImGui::Button("Preview edge bevel (J)")) BeginMeshCut(MeshCutKind::Bevel);
+          if (ImGui::IsItemHovered()) ImGui::SetTooltip("One edge of a small closed convex solid with three edges per vertex. No flat subdivisions.");
+        }
         ImGui::EndDisabled();
         if (!g_Modeling.CutLines.empty()) {
-          ImGui::Text("Midpoint cut: %d quads",int(g_Modeling.CutLines.size()));
-          if (ImGui::Button("Apply cut (Enter)")) ApplyLoopCut();
+          if (g_Modeling.CutKind==MeshCutKind::Knife) ImGui::TextUnformatted("Knife: split one face");
+          else if (g_Modeling.CutKind==MeshCutKind::Bevel) ImGui::Text("Single bevel: %.4f",g_Modeling.PreviewWidth);
+          else ImGui::Text("Midpoint cut: %d quads",int(g_Modeling.CutLines.size()));
+          if (ImGui::Button("Apply cut (Enter)")) ApplyMeshCut();
           ImGui::SameLine();
-          if (ImGui::Button("Cancel cut (Esc)")) CancelLoopCut();
-        } else ImGui::TextWrapped("Select one edge on a visible quad strip without modifiers.");
+          if (ImGui::Button("Cancel cut (Esc)")) CancelMeshCut();
+        } else if (knife) ImGui::TextWrapped("Select two nonadjacent vertices on one convex planar face without modifiers.");
+        else ImGui::TextWrapped("Select one edge on a visible quad strip without modifiers.");
       }
       ImGui::ColorEdit3("Vertex color (linear RGB)", g_Modeling.VertexColor.data(),
                         ImGuiColorEditFlags_Float | ImGuiColorEditFlags_DisplayRGB);
@@ -327,7 +404,7 @@ static void RenderModelTools() {
                          .0001f, 10000.f, "%.4f", ImGuiSliderFlags_AlwaysClamp);
         ImGui::SliderFloat("Brush strength", &g_Modeling.BrushStrength,
                            .001f, 1.f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
-        ImGui::TextWrapped("Point tool: hold P and click a selected vertex for one paint stamp. Only selected vertices within the radius change. Requires a visible mesh without modifiers.");
+        ImGui::TextWrapped("Point tool: hold P and click or drag across selected vertices. Release the mouse to paint, Esc to cancel. Visible mesh without modifiers only.");
       }
       static float offset[3] = {0, .1f, 0}, extrude = .25f, inset = .1f, weld = .001f;
       ImGui::DragFloat3("Element offset", offset, .01f);
@@ -502,12 +579,17 @@ static void RenderModelTools() {
 }
 static void DrawModelSelection(float distance, float pitch, float yaw,
                                const float target[3]) {
+  if (!g_Modeling.Stroke.Path.empty() && g_Modeling.Stroke.LastFrame!=ImGui::GetFrameCount()-1)
+    CancelVertexStroke();
   if (!g_Modeling.Edit || g_SelectedObjectIndex < 0 ||
-      size_t(g_SelectedObjectIndex) >= g_Objects.size() || g_PhysicsRunning)
+      size_t(g_SelectedObjectIndex) >= g_Objects.size() || g_PhysicsRunning) {
+    CancelVertexStroke();
     return;
+  }
   auto &o = g_Objects[size_t(g_SelectedObjectIndex)];
-  if(!o.GeometryNodes.empty()){g_Modeling.Edit=false;g_Modeling.Selected.clear();return;}
+  if(!o.GeometryNodes.empty()){CancelVertexStroke();g_Modeling.Edit=false;g_Modeling.Selected.clear();return;}
   if (g_Modeling.Object != o.Id) {
+    CancelVertexStroke();
     g_Modeling.Object = o.Id;
     g_Modeling.Selected.clear();
   }
@@ -543,16 +625,19 @@ static void DrawModelSelection(float distance, float pitch, float yaw,
   auto mouse = ImGui::GetIO().MousePos;
   const bool cutKeys=g_Studio.SceneHovered && !ImGui::GetIO().WantTextInput &&
                      !ImGui::IsMouseDown(1) && !ImGuizmo::IsUsing();
-  if (cutKeys && ImGui::IsKeyPressed(ImGuiKey_L,false)) BeginLoopCut();
+  if (cutKeys && g_Modeling.Mode==1 && ImGui::IsKeyPressed(ImGuiKey_L,false)) BeginMeshCut(MeshCutKind::Loop);
+  if (cutKeys && g_Modeling.Mode==1 && ImGui::IsKeyPressed(ImGuiKey_J,false)) BeginMeshCut(MeshCutKind::Bevel);
+  if (cutKeys && g_Modeling.Mode==0 && ImGui::IsKeyPressed(ImGuiKey_K,false)) BeginMeshCut(MeshCutKind::Knife);
   if (!g_Modeling.CutLines.empty()) {
+    CancelVertexStroke();
     uint64_t seed=0;
-    if (!LoopCutSeed(seed) || seed!=g_Modeling.CutSeed ||
+    if (!MeshCutSeed(seed,g_Modeling.CutKind==MeshCutKind::Knife) || seed!=g_Modeling.CutSeed ||
         (cutKeys && ImGui::IsKeyPressed(ImGuiKey_Escape,false))) {
-      CancelLoopCut();
+      CancelMeshCut();
       return;
     }
     if (cutKeys && ImGui::IsKeyPressed(ImGuiKey_Enter,false)) {
-      ApplyLoopCut();
+      ApplyMeshCut();
       return;
     }
     draw->PushClipRect(g_Studio.SceneMin,ImVec2(g_Studio.SceneMin.x+g_Studio.SceneSize.x,
@@ -574,6 +659,10 @@ static void DrawModelSelection(float distance, float pitch, float yaw,
       !o.Vertices.empty() && g_Studio.SceneHovered && !ImGui::GetIO().WantTextInput &&
       !ImGui::IsMouseDown(1) && ImGui::IsKeyDown(ImGuiKey_P) &&
       !g_Modeling.Selected.empty() && !ImGuizmo::IsUsing();
+  if (!painting && !g_Modeling.Stroke.Path.empty()) {
+    CancelVertexStroke();
+    return;
+  }
   const auto moving = snapping ? SelectedModelVertices(m) : std::set<uint32_t>{};
   ImVec2 snapScreen;
   uint32_t nearest = 0;
@@ -644,11 +733,17 @@ static void DrawModelSelection(float distance, float pitch, float yaw,
     draw->AddCircle(snapScreen, 8.f, IM_COL32(70, 255, 110, 255), 20, 2.f);
   if (painting && found)
     draw->AddCircle(snapScreen, 8.f, IM_COL32(255, 115, 210, 255), 20, 2.f);
-  draw->PopClipRect();
   if (painting) {
-    if (found && ImGui::IsMouseClicked(0)) QueueVertexStamp(nearest);
-    return;
+    UpdateVertexStroke(o,found,nearest);
+    const auto &path=g_Modeling.Stroke.Path;
+    for (size_t i=1;i<path.size();++i) {
+      const auto a=Model::Point(m,path[i-1]), b=Model::Point(m,path[i]);
+      if (StudioProjectPoint(clip,a,0,0,1,1).Valid && StudioProjectPoint(clip,b,0,0,1,1).Valid)
+        draw->AddLine(screen(a),screen(b),IM_COL32(255,115,210,255),2.f);
+    }
   }
+  draw->PopClipRect();
+  if (painting) return;
   if (snapping) {
     if (found && ImGui::IsMouseClicked(0)) {
       const auto edge = g_Modeling.Mode == 1 ? g_Modeling.Edges[nearest]

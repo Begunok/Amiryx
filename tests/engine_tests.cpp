@@ -398,8 +398,10 @@ int main() {
         assert(g_ObjectHistory.Redo(g_Objects) && Model::Editable(g_Objects[0]).Positions==moved);
         std::cout << "PASS: proportional move, single undo/redo, mode " << mode << '\n';
     }
-    {
-        const char* path="tests/loop-roundtrip.lunoryx";
+    for (auto kind:{MeshCutKind::Loop,MeshCutKind::Knife,MeshCutKind::Bevel}) {
+        const bool knife=kind==MeshCutKind::Knife,bevel=kind==MeshCutKind::Bevel;
+        const char* path=bevel?"tests/bevel-roundtrip.lunoryx":knife?"tests/knife-roundtrip.lunoryx":"tests/loop-roundtrip.lunoryx";
+        const auto previewKey=bevel?ImGuiKey_J:knife?ImGuiKey_K:ImGuiKey_L;
         InitializeStudio();
         g_Objects={GameObject("Loop cut")};
         auto &object=g_Objects[0];
@@ -408,7 +410,7 @@ int main() {
         g_SelectedObjectIndex=0;
         g_Modeling=ModelingState();
         g_Modeling.Edit=true;
-        g_Modeling.Mode=1;
+        g_Modeling.Mode=knife?0:1;
         g_Modeling.Object=object.Id;
         StudioMesh surface;
         surface.Positions={0,0,0, 1,0,0, 2,0,0, 0,1,0, 1,1,0, 2,1,0};
@@ -417,8 +419,21 @@ int main() {
         surface.UV={0,0, .5f,0, 1,0, 0,1, .5f,1, 1,1};
         surface.Seams={Model::Edge(1,4)};
         Model::FillVertexColors(surface,{1},{0,.5f,1});
+        if (bevel) {
+            StudioMesh box;
+            box.Positions={0,0,0, 1,0,0, 1,1,0, 0,1,0, 0,0,1, 1,0,1, 1,1,1, 0,1,1};
+            box.Faces={{3,2,1,0},{4,5,6,7},{0,1,5,4},{1,2,6,5},{2,3,7,6},{3,0,4,7}};
+            box.FaceMaterials={0,0,1,0,1,0};
+            box.Seams={Model::Edge(0,1),Model::Edge(0,3),Model::Edge(1,5)};
+            box.Colors=box.Positions;
+            for (size_t i=0;i<8;++i) box.UV.insert(box.UV.end(),{box.Positions[3*i+1],box.Positions[3*i+2]});
+            surface=box;
+            g_Modeling.EdgeWidth=.25f;
+        }
         Model::SetEditable(object,surface);
-        g_Modeling.Selected={3}; // sorted edge (1,4)
+        if (bevel) g_Modeling.Selected={0};
+        else if (knife) g_Modeling.Selected={0,4};
+        else g_Modeling.Selected={3}; // sorted edge (1,4)
         g_ObjectHistory.Clear();
         const auto before=StudioSceneFingerprint(g_Objects);
         const float target[3]={1,.5f,0};
@@ -445,26 +460,38 @@ int main() {
             ImGui::EndFrame();
             io.AddKeyEvent(button,false);
         };
-        key(ImGuiKey_L);
-        assert(g_Modeling.CutLines.size()==2 && StudioSceneFingerprint(g_Objects)==before);
+        key(previewKey);
+        assert(g_Modeling.CutLines.size()==(bevel?4u:knife?1u:2u) && StudioSceneFingerprint(g_Objects)==before);
         key(ImGuiKey_Escape);
         assert(g_Modeling.CutLines.empty() && !g_ModelBusy && StudioSceneFingerprint(g_Objects)==before);
         assert(g_ObjectHistory.States.empty());
         assert(!g_ObjectHistory.Undo(g_Objects));
-        key(ImGuiKey_L);
+        key(previewKey);
         object.Position[0]=1;
         key(ImGuiKey_Enter);
         assert(!g_ModelBusy && g_Modeling.CutLines.empty() && object.Faces==surface.Faces);
         object.Position[0]=0;
-        key(ImGuiKey_L);
+        key(previewKey);
         key(ImGuiKey_Enter);
         g_Selection.XRay=oldXRay;
         ImGui::DestroyContext();
         assert(g_ModelBusy);
         g_ModelJob.wait(); PollModelJob();
         const auto cut=Model::Editable(g_Objects[0]);
-        assert(cut.Faces.size()==4 && cut.Positions.size()==27 && cut.Seams.size()==2);
-        assert(cut.Colors[18]==.5f && cut.Colors[19]==.75f && cut.UV[13]==.5f);
+        if (bevel) {
+            assert(cut.Faces.size()==7 && cut.Positions.size()==30 && cut.Seams.size()==4);
+            assert(cut.Colors==cut.Positions && cut.FaceMaterials.back()==1 && cut.UV[1]==.25f);
+        } else if (knife) {
+            assert(cut.Faces.size()==3 && cut.Faces[1]==surface.Faces[1]);
+            assert((cut.Faces[0]==std::vector<uint32_t>{0,1,4}));
+            assert((cut.Faces[2]==std::vector<uint32_t>{4,3,0}));
+            assert((cut.FaceMaterials==std::vector<uint32_t>{1,0,1}));
+            assert(cut.Positions==surface.Positions && cut.Seams==surface.Seams &&
+                   cut.Colors==surface.Colors && cut.UV==surface.UV);
+        } else {
+            assert(cut.Faces.size()==4 && cut.Positions.size()==27 && cut.Seams.size()==2);
+            assert(cut.Colors[18]==.5f && cut.Colors[19]==.75f && cut.UV[13]==.5f);
+        }
         assert(g_ObjectHistory.Undo(g_Objects) && StudioSceneFingerprint(g_Objects)==before);
         assert(!g_ObjectHistory.Undo(g_Objects));
         assert(g_ObjectHistory.Redo(g_Objects) && g_Objects[0].Faces==cut.Faces);
@@ -476,7 +503,8 @@ int main() {
                loaded.UV==cut.UV && loaded.Colors==cut.Colors && loaded.FaceMaterials==cut.FaceMaterials);
         std::remove(path);
         g_Modeling=ModelingState();
-        std::cout << "PASS: viewport loop preview, cancel, stale guard, apply, undo/redo and reopen\n";
+        std::cout << "PASS: viewport " << (bevel?"edge bevel":knife?"knife":"loop")
+                  << " preview, cancel, stale guard, apply, undo/redo and reopen\n";
     }
     {
         const char* path="tests/brush-roundtrip.lunoryx";
@@ -499,7 +527,6 @@ int main() {
         surface.Faces={{0,1,4,3},{1,2,5,4}};
         Model::SetEditable(object,surface);
         g_ObjectHistory.Clear();
-        QueueVertexStamp(3);
         assert(!g_ModelBusy);
         const float target[3]={0,0,0};
         ImGui::CreateContext();
@@ -516,33 +543,60 @@ int main() {
         g_Selection.Tool=0;
         const bool oldXRay=g_Selection.XRay;
         io.AddKeyEvent(ImGuiKey_P,true);
-        for (int step=0;step<3;++step) {
-            g_Selection.XRay=step>0;
-            io.AddMousePosEvent(400,300);
-            io.AddMouseButtonEvent(0,step!=1);
+        StudioMatrix strokeView,projection;
+        StudioCameraMatrices(16,0,0,target,800.f/600.f,g_Preferences.Fov,g_Preferences.FarClip,strokeView,projection);
+        const auto clip=StudioMultiply(projection,StudioMultiply(strokeView,StudioObjectMatrix(object)));
+        auto frame=[&](uint32_t index,bool down,bool escape=false) {
+            const auto cursor=StudioProjectPoint(clip,Model::Point(surface,index),0,0,800,600);
+            assert(cursor.Valid);
+            io.AddMousePosEvent(cursor.X,cursor.Y);
+            io.AddMouseButtonEvent(0,down);
+            io.AddKeyEvent(ImGuiKey_Escape,escape);
             ImGui::NewFrame();
             ImGui::Begin("Vertex stamp viewport");
             DrawModelSelection(16,0,0,target);
             ImGui::End();
             ImGui::EndFrame();
-            assert(g_ModelBusy==(step==2));
-        }
+        };
+        g_Selection.XRay=false;
+        frame(0,true);frame(0,false);
+        assert(!g_ModelBusy && g_Modeling.Stroke.Path.empty());
+        g_Selection.XRay=true;
+        frame(3,true);frame(3,false);
+        assert(!g_ModelBusy && g_Modeling.Stroke.Path.empty());
+        frame(0,true);frame(2,true);
+        assert(g_Modeling.Stroke.Path.size()==2 && g_Objects[0].VertexColors.empty());
+        frame(2,true,true);frame(2,false);
+        assert(!g_ModelBusy && g_Modeling.Stroke.Path.empty());
+        frame(0,true);
+        g_Modeling.Selected.erase(1);
+        frame(2,true);frame(2,false);
+        g_Modeling.Selected.insert(1);
+        assert(!g_ModelBusy && g_Modeling.Stroke.Path.empty());
+        frame(0,true);
+        object.Position[1]=1.f;
+        frame(2,false);
+        object.Position[1]=0.f;
+        assert(!g_ModelBusy && g_Modeling.Stroke.Path.empty());
+        frame(0,true);
+        g_Studio.SceneHovered=false;
+        frame(0,false);
+        g_Studio.SceneHovered=true;
+        assert(!g_ModelBusy && g_Modeling.Stroke.Path.empty());
+        assert(g_ObjectHistory.States.empty() && g_Objects[0].VertexColors.empty());
+        frame(0,true);frame(0,true);
+        assert(g_Modeling.Stroke.Path.size()==1 && !g_ModelBusy);
+        frame(0,false);
+        assert(g_ModelBusy);
         g_ModelJob.wait(); PollModelJob();
         assert((g_Modeling.Selected==std::set<uint32_t>{0,1,2}));
         const auto first=g_Objects[0].VertexColors;
         assert(first.size()==18 && first[0]==.5f && first[1]==.75f);
         assert(first[3]==.75f && first[4]==.875f);
-        // Holding the mouse button does not repeat the stamp. Release and
-        // press again, without rebuilding the mask, for a second undo step.
-        for (int step=0;step<3;++step) {
-            io.AddMouseButtonEvent(0,step!=1);
-            ImGui::NewFrame();
-            ImGui::Begin("Vertex stamp viewport");
-            DrawModelSelection(16,0,0,target);
-            ImGui::End();
-            ImGui::EndFrame();
-            assert(g_ModelBusy==(step==2));
-        }
+        frame(0,true);frame(2,true);frame(2,true);
+        assert(!g_ModelBusy && g_Objects[0].VertexColors==first && g_Modeling.Stroke.Path.size()==2);
+        frame(2,false);
+        assert(g_ModelBusy && g_Modeling.Stroke.Path.empty());
         g_Selection.XRay=oldXRay;
         ImGui::DestroyContext();
         g_ModelJob.wait(); PollModelJob();
@@ -550,8 +604,9 @@ int main() {
         const auto painted=Model::Editable(g_Objects[0]);
         assert(painted.Positions==surface.Positions && painted.Faces==surface.Faces);
         assert(painted.Colors.size()==18 && painted.Colors[0]==.25f && painted.Colors[1]==.625f);
-        assert(painted.Colors[3]==.5625f && painted.Colors[4]==.78125f);
-        for(size_t i=6;i<painted.Colors.size();++i) assert(painted.Colors[i]==1.f);
+        assert(painted.Colors[3]==.375f && painted.Colors[4]==.6875f);
+        assert(painted.Colors[6]==.5f && painted.Colors[7]==.75f);
+        for(size_t i=9;i<painted.Colors.size();++i) assert(painted.Colors[i]==1.f);
         assert(g_ObjectHistory.Undo(g_Objects) && g_Objects[0].VertexColors==first);
         assert(g_ObjectHistory.Undo(g_Objects) && g_Objects[0].VertexColors.empty());
         assert(!g_ObjectHistory.Undo(g_Objects));
@@ -574,7 +629,7 @@ int main() {
         assert(!std::memcmp(data.data()+start,painted.Colors.data(),painted.Colors.size()*sizeof(float)));
         std::remove(path); std::remove(glb);
         g_Modeling=ModelingState();
-        std::cout << "PASS: P-click vertex stamp, mask, undo/redo, native reopen and exact GLB COLOR_0\n";
+        std::cout << "PASS: P-click and drag, cancel, stale guard, per-stroke undo/redo, native reopen and exact GLB COLOR_0\n";
     }
     {
         const char* path = "tests/vertex-colors-roundtrip.lunoryx";

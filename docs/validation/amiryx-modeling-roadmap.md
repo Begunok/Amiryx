@@ -9,13 +9,13 @@ existing Amiryx editor style and project compatibility are retained.
 | 1 | Invert edit selection | Complement vertex/edge/face indices without modifying the mesh | Implemented; matrix pending |
 | 2 | Select boundary edges | Select open edges only, omit shared interior edges | Implemented; matrix pending |
 | 3 | Fill selected vertex colors | Preserve other vertices, undo/redo, save/reopen, GLB color output | Implemented; matrix pending |
-| 4 | Bevel selected edges | Bounded width, manifold/boundary fixtures, preserve UV and materials | Planned |
+| 4 | Bevel selected edges | Bounded width, manifold/boundary fixtures, preserve UV and materials | [Single edge on small convex solids](edge-bevel.md); native viewport and matrix pending |
 | 5 | Inset as a region | Adjacent faces share inset rims; concavity and invalid input checked | Connected convex coplanar patches implemented; matrix pending |
 | 6 | Loop cut with preview | Cancel leaves the mesh unchanged; UV/material interpolation tested | [Single midpoint cut on quad strips](loop-cut.md) tested on Linux; matrix pending |
-| 7 | Knife with vertex snapping | Exact vertex/edge hits; invalid cuts rejected atomically | Planned |
+| 7 | Knife with vertex snapping | Exact vertex/edge hits; invalid cuts rejected atomically | [Single-face vertex diagonal](knife.md); edge-interior hits and matrix pending |
 | 8 | Vertex and edge snap | World/local targets honor visibility; stable undo | [Same-mesh vertex and edge midpoint](mesh-snap.md); depth and matrix validation pending |
 | 9 | Proportional editing | Adjustable radius and falloff, with bounded selection and undo | Implemented for Move Elements; matrix pending |
-| 10 | Paint vertex colors | Bounded brush stroke, selection mask, linear RGB and export parity | [Single-click stamp](vertex-paint-stamp.md) tested on Linux; continuous strokes and matrix pending |
+| 10 | Paint vertex colors | Bounded brush stroke, selection mask, linear RGB and export parity | [Click and snapped drag](vertex-paint-stamp.md); native viewport and matrix pending |
 
 For the first three tools, select a mesh, then open **Mesh Edit /
 Modifiers → Edit mesh**. Invert is relative to the current geometry
