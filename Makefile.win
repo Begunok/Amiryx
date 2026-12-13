@@ -108,6 +108,12 @@ $(BUILD_DIR)/physics_benchmark.exe: benchmarks/physics_benchmark.cpp tests/physi
 
 tests: $(BUILD_DIR)/physics_differential.exe $(BUILD_DIR)/physics_benchmark.exe
 
+$(BUILD_DIR)/controller_input_tests.exe: tests/controller_input_tests.cpp src/platform/controller_input.h
+	mkdir -p $(BUILD_DIR)
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $< $(filter-out build/deps/manifold-windows/src/libmanifold.a -L$(LUA_DIR) -llua,$(LDLIBS)) $(LDFLAGS) -static -Wl,-Bstatic -o $@
+
+tests: $(BUILD_DIR)/controller_input_tests.exe
+
 $(BUILD_DIR)/viewport_postprocess_tests.exe: tests/viewport_postprocess_tests.cpp src/render/viewport_target.h src/render/viewport_postprocess.h
 	mkdir -p $(BUILD_DIR)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $< $(filter-out build/deps/manifold-windows/src/libmanifold.a -L$(LUA_DIR) -llua,$(LDLIBS)) $(LDFLAGS) -o $@

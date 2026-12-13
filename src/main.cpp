@@ -1177,7 +1177,9 @@ int main(int argc, char* argv[]) {
 
         SDL_Event event;
         while (SDL_PollEvent(&event)) {
-            pads.handle(event);
+            const bool canClaimPad=g_PhysicsRunning && !g_DebugPaused &&
+                                   (g_PlayerMode || g_Studio.SceneActive) && !io.WantTextInput;
+            pads.handle(event,canClaimPad);
             if(event.type==SDL_KEYDOWN||event.type==SDL_TEXTINPUT||event.type==SDL_MOUSEBUTTONUP||event.type==SDL_MOUSEBUTTONDOWN||event.type==SDL_MOUSEMOTION||event.type==SDL_DROPFILE)historyPending=true;
             ImGui_ImplSDL2_ProcessEvent(&event);
             if (event.type == SDL_QUIT)

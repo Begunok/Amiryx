@@ -150,6 +150,14 @@ jobs:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: amiryx-windows-x64
+      - name: Exercise SDL virtual gamepads on Windows
+        shell: pwsh
+        timeout-minutes: 2
+        env:
+          SDL_VIDEODRIVER: dummy
+        run: |
+          & ./controller_input_tests.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Run MinGW binaries on Windows
         shell: pwsh
         run: |

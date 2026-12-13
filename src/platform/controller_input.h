@@ -10,8 +10,8 @@ struct Movement {
     bool jump = false;
 };
 
-// SDL's built-in, offline controller mappings only. First attached pad owns
-// the single gameplay player; remaining pads move up on unplug.
+// The first attached pad controls the single player by default. Start
+// claims gameplay by instance ID without changing the order of read(slot).
 class Controllers {
     struct Pad {
         SDL_GameController* handle = nullptr;
@@ -19,6 +19,7 @@ class Controllers {
     };
     std::array<Pad, 4> pads{};
     std::size_t count = 0;
+    SDL_JoystickID owner = -1;
     Uint32 windowId;
     bool focused;
 
@@ -52,21 +53,31 @@ public:
     ~Controllers() { close(); }
 
     void close() {
+        owner = -1;
         while (count) {
             SDL_GameControllerClose(pads[--count].handle);
             pads[count] = {};
         }
     }
 
-    void handle(const SDL_Event& event) {
+    void handle(const SDL_Event& event, bool allowClaim = false) {
         if (event.type == SDL_WINDOWEVENT && event.window.windowID == windowId) {
             if (event.window.event == SDL_WINDOWEVENT_FOCUS_LOST) focused = false;
             if (event.window.event == SDL_WINDOWEVENT_FOCUS_GAINED) focused = true;
+        } else if (allowClaim && focused && event.type == SDL_CONTROLLERBUTTONDOWN &&
+                   event.cbutton.button == SDL_CONTROLLER_BUTTON_START) {
+            for (std::size_t i = 0; i < count; ++i) {
+                if (pads[i].id == event.cbutton.which && SDL_GameControllerGetAttached(pads[i].handle)) {
+                    owner = pads[i].id;
+                    break;
+                }
+            }
         } else if (event.type == SDL_CONTROLLERDEVICEADDED) {
             add(event.cdevice.which); // device index, not instance ID
         } else if (event.type == SDL_CONTROLLERDEVICEREMOVED) {
             for (std::size_t i = 0; i < count; ++i) {
                 if (pads[i].id != event.cdevice.which) continue;
+                if (owner == pads[i].id) owner = -1;
                 SDL_GameControllerClose(pads[i].handle);
                 for (++i; i < count; ++i) pads[i - 1] = pads[i];
                 pads[--count] = {};
@@ -91,8 +102,11 @@ public:
     }
 
     Movement gameplay(const Uint8* keys) const {
-        Movement result = read();
         if (!focused) return {};
+        std::size_t slot = 0;
+        for (std::size_t i = 0; i < count; ++i)
+            if (pads[i].id == owner) { slot = i; break; }
+        Movement result = read(slot);
         if (keys[SDL_SCANCODE_A] || keys[SDL_SCANCODE_D])
             result.x = float(keys[SDL_SCANCODE_D]) - float(keys[SDL_SCANCODE_A]);
         if (keys[SDL_SCANCODE_W] || keys[SDL_SCANCODE_S])
