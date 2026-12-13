@@ -970,6 +970,8 @@ static bool ExportGLBLocal(const std::vector<GameObject>& objects,const std::str
 #include "tests/selection_smoke.h"
 #include "tests/game_gui_smoke.h"
 #include "assets/logo_data.h"
+#include "assets/splash_data.h"
+#include "src/editor/startup_splash.h"
 #include "src/editor/editor_font.h"
 
 int main(int argc, char* argv[]) {
@@ -1057,6 +1059,10 @@ int main(int argc, char* argv[]) {
     }
     SDL_GL_MakeCurrent(window, gl_context);
     SDL_GL_SetSwapInterval(1);
+    const char* splashCapture=TestEnvironment("AMIRYX_SPLASH_CAPTURE");
+    const bool shownSplash=!g_PlayerMode && (splashCapture || !TestEnvironment("TEST_TIMEOUT")) &&
+                           ShowAmiryxStartupSplash(window,splashCapture);
+    const Uint32 splashStart=SDL_GetTicks();
 
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
@@ -1132,6 +1138,10 @@ int main(int argc, char* argv[]) {
       else if(!std::strcmp(renderPreset,"quality")){g_Preferences.RenderQuality=2;g_Preferences.RenderScale=1;}
     }
     if(std::getenv("LUNORYX_RENDER_LEGACY"))g_Preferences.CachedRenderer=false;
+    // Initialization runs while the artwork is visible. Avoid a one-frame flash
+    // on very fast machines, without waiting on launches that already took longer.
+    const Uint32 splashElapsed=SDL_GetTicks()-splashStart;
+    if(shownSplash && !splashCapture && splashElapsed<300) SDL_Delay(300-splashElapsed);
     const Uint32 start_time = SDL_GetTicks();
     Uint32 lastRecovery=start_time;
     const uint64_t timeout_ms = ParseTestTimeoutMs(TestEnvironment("TEST_TIMEOUT"));

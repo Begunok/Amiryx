@@ -60,6 +60,12 @@ jobs:
           cache-dependency-path: tools/package-lock.json
       - name: Validate binary glTF independently
         run: npm ci --prefix tools --ignore-scripts && node tools/validate_glb.cjs tests/test-scene.glb && node tools/validate_glb.cjs tests/textured.glb
+      - name: Render startup artwork and enter the editor
+        run: |
+          mkdir -p build
+          timeout 30s env SDL_VIDEODRIVER=offscreen LIBGL_ALWAYS_SOFTWARE=1 TEST_TIMEOUT=2 AMIRYX_SPLASH_CAPTURE=build/amiryx-startup.png LUNORYX_CAPTURE_PATH=build/amiryx-after-startup.png ./engine-testing
+          test -s build/amiryx-startup.png
+          test -s build/amiryx-after-startup.png
       - name: Smoke test editor and timeout
         run: |
           mkdir -p build
@@ -88,6 +94,8 @@ jobs:
           path: |
             tests/test-scene.glb.validation.json
             build/studio-smoke.png
+            build/amiryx-startup.png
+            build/amiryx-after-startup.png
             build/gizmo-smoke.png
             build/modeling.png
             build/uv.png
