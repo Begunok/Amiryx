@@ -2,7 +2,7 @@
 
 Baseline: **1.3.1**, commit `2212256ec5537f1fb850a1bb8298c8d323f0820b`. This register distinguishes implemented development slices from planned features; readiness and evidence are recorded per item.
 
-Sources: [machine-readable register](../validation/major-update-register.json), [original audit](../audit-v1.3.0.json), [1.3.1 fixes](../validation/v1.3.1-fixes.md), [Stage 0 local checks](../validation/major-update-baseline.md).
+Sources: [machine-readable register](../validation/major-update-roadmap.json), [original audit](../audit-v1.3.0.json), [1.3.1 fixes](../validation/v1.3.1-fixes.md), [Stage 0 local checks](../validation/major-update-baseline.md).
 
 ## Order and boundaries
 
@@ -12,7 +12,7 @@ Sources: [machine-readable register](../validation/major-update-register.json), 
 3. P2: audio/GUI/script/asset/UX and experimental stabilization over working P1.
 4. Do not start P3 before agreed P1/P2 completion. Publish a major release only after the agreed scope and full gate.
 
-`tools/check_major_release.py` rejects 1.4.0 publication while any P1/P2 feature is unfinished or lacks local test/validation references. It supplements the exact-commit native/graphics/sanitizer/video gate. Current development is intentionally incomplete.
+This document describes the original roadmap, not the current release checklist. The unchanged release checker enforces the [approved 1.4.0 stabilization scope](../validation/v1.4.0-stable-scope.md) in addition to the exact-commit build, graphics, sanitizer and video requirements.
 
 ## Owner decisions — confirmed
 
