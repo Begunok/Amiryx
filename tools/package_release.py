@@ -1,4 +1,4 @@
-"""Package the tested Windows editor and its real managed runtime."""
+"""Package the tested standalone Windows editor."""
 import argparse
 import hashlib
 import json
@@ -18,7 +18,6 @@ assert binary[:2]==b'MZ'
 pe=struct.unpack_from('<I',binary,0x3c)[0]
 assert binary[pe:pe+4]==b'PE\0\0' and struct.unpack_from('<H',binary,pe+4)[0]==0x8664
 assert struct.unpack_from('<H',binary,pe+24+68)[0]==2,'Expected a Windows GUI executable'
-assert (artifact/'Runtime/Luaryx.Worker.exe').is_file(),'Self-contained C# runtime is required'
 stage=output/'windows-stage/Amiryx';stage.mkdir(parents=True,exist_ok=False)
 shutil.copy2(artifact/'engine.exe',stage/'Amiryx.exe')
 for name in ['README.md','README.ru.md','LICENSE','NOTICE']:
@@ -27,14 +26,14 @@ signing=artifact/'BUILD-SIGNING.json'
 if signing.exists():shutil.copy2(signing,stage/signing.name)
 else:(stage/'BUILD-SIGNING.json').write_text(json.dumps(dict(status='unsigned',publisher_verified=False,reason='No publisher signing workflow selected'))+'\n')
 if (artifact/'SIGNING-PROVENANCE.json').exists():shutil.copy2(artifact/'SIGNING-PROVENANCE.json',stage/'SIGNING-PROVENANCE.json')
-for folder in ['Runtime','examples','docs','assets','licenses']:
+for folder in ['examples','docs','assets','licenses']:
     shutil.copytree(artifact/folder,stage/folder)
 commit=subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip()
-(stage/'BUILD.txt').write_text(f'Amiryx source commit: {commit}\nSource: https://github.com/kittkanev/Lunoryx\nUnzip the whole folder; keep Runtime next to Amiryx.exe.\n')
+(stage/'BUILD.txt').write_text(f'Amiryx source commit: {commit}\nSource: https://github.com/kittkanev/Lunoryx\nUnzip the whole folder and start Amiryx.exe.\n')
 subprocess.run([sys.executable,'tools/generate_sbom.py','--root',str(stage),'--output',str(stage/'SBOM.cdx.json')],check=True)
 (stage/'SHA256SUMS.txt').write_text(''.join(hashlib.sha256(f.read_bytes()).hexdigest()+'  '+f.relative_to(stage).as_posix()+'\n' for f in sorted(stage.rglob('*')) if f.is_file()))
 archive=output/'Amiryx-windows-x64.zip'
 with zipfile.ZipFile(archive,'w',zipfile.ZIP_DEFLATED,compresslevel=9) as bundle:
     for f in sorted(stage.rglob('*')):
         if f.is_file():bundle.write(f,Path('Amiryx')/f.relative_to(stage))
-print(f'Packaged tested editor + runtime: {archive}')
+print(f'Packaged tested editor: {archive}')

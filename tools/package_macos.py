@@ -2,7 +2,6 @@
 import argparse
 import hashlib
 import json
-import platform
 import plistlib
 import shutil
 import subprocess
@@ -11,7 +10,6 @@ from macos_bundle_checks import is_macho, read_version, validate_dependencies
 
 p = argparse.ArgumentParser()
 p.add_argument('--output', default='build/macos/Amiryx.app')
-p.add_argument('--runtime', required=True)
 args = p.parse_args()
 version = read_version(Path('engine_version.h').read_text())
 app = Path(args.output)
@@ -29,8 +27,6 @@ info = dict(CFBundleIdentifier='org.lunoryx.studio', CFBundleName='Amiryx',
             NSHighResolutionCapable=True, CFBundleIconFile='Amiryx.icns')
 with (contents / 'Info.plist').open('wb') as f:
     plistlib.dump(info, f)
-arch = 'arm64' if platform.machine() == 'arm64' else 'x64'
-shutil.copytree(args.runtime, resources / 'CSharp' / arch)
 for folder in ['docs', 'examples']:
     shutil.copytree(folder, resources / folder)
 shutil.copytree('assets/platforms', resources/'assets/platforms')
@@ -68,15 +64,10 @@ try:
 except subprocess.CalledProcessError:
     raise SystemExit('Cannot bundle the SDL3 dependency required by sdl2-compat')
 main_commands=subprocess.check_output(['otool','-l',str(contents/'MacOS/Amiryx')],text=True)
-worker=resources/'CSharp'/arch/'Luaryx.Worker'
-worker_commands=subprocess.check_output(['otool','-l',str(worker)],text=True)
 for native in (f for f in app.rglob('*') if f.is_file() and is_macho(f)):
     dependencies=subprocess.check_output(['otool','-L',str(native)],text=True)
     commands=subprocess.check_output(['otool','-l',str(native)],text=True)
-    managed=native.is_relative_to(resources/'CSharp')
-    validate_dependencies(native,app,dependencies,commands,
-                          worker_commands if managed else main_commands,
-                          worker if managed else contents/'MacOS/Amiryx')
+    validate_dependencies(native,app,dependencies,commands,main_commands,contents/'MacOS/Amiryx')
 # Sign inner native libraries first, then the enclosing bundle. No publisher
 # certificate is implied: this is an explicit ad-hoc signature for local use.
 for library in sorted((contents/'Frameworks').glob('*.dylib')):

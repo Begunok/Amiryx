@@ -29,7 +29,7 @@ if ($policy.credentials_present) {
         $tools = @(Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" | Sort-Object FullName -Descending)
         if ($tools.Count -eq 0) { throw 'Windows SDK signtool is unavailable' }
         $signtool = $tools[0].FullName
-        $names = @('engine.exe','Runtime/Luaryx.Worker.exe','Runtime/Luaryx.Worker.dll')
+        $names = @('engine.exe')
         $verified = @()
         foreach ($name in $names) {
             $file = Join-Path $ArtifactRoot $name

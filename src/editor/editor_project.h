@@ -198,7 +198,7 @@ static nlohmann::json StudioProjectJson(const std::string& path,bool forGame=fal
             auto bytes=forGame?std::vector<unsigned char>():sound.Data;std::string soundPath=sound.Path.empty()?"":RelativeAssetPath(sound.Path,path);if(!forGame&&!soundPath.empty()){try{ProjectAssetPath(soundPath,path);}catch(const std::exception&){bytes=ReadAssetFile(sound.Path,16*1024*1024);soundPath.clear();}}
             root["sounds"].push_back({{"data",SaveBinary(bytes)},{"name",sound.Name},{"path",soundPath},{"position",SaveVector(sound.Position)},{"volume",sound.Volume},{"pitch",sound.Pitch},{"loop",sound.Loop},{"spatial",sound.Spatial},{"autoplay",sound.Autoplay}});
         }
-        for(const auto& script:g_Studio.Scripts)if(script.Allocated){root["scripts"].push_back({{"name",script.Name},{"code",script.Code},{"open",script.Open},{"language",script.Language},{"module",script.Module}});if(folderManifest)root["scripts"].back()["file"]=std::string("scripts/")+script.Name;}
+        for(const auto& script:g_Studio.Scripts)if(script.Allocated){root["scripts"].push_back({{"name",script.Name},{"code",script.Code},{"open",script.Open},{"language",0},{"module",script.Module}});if(folderManifest)root["scripts"].back()["file"]=std::string("scripts/")+script.Name;}
 
     int startup=-1,allocated=0;for(size_t i=0;i<kScriptSlots;++i)if(g_Studio.Scripts[size_t(i)].Allocated){if(int(i)==settings.StartupScript)startup=allocated;++allocated;}
     root["game"]=SaveGameSettings(settings,path);
@@ -232,7 +232,29 @@ static bool SaveStudioProject(const std::string& path){
 }
 static std::string ProjectRecoveryPath(){return SiblingAssetPath(g_OpenedProject.empty()?AbsoluteAssetPath(g_ProjectPath):g_OpenedProject,".autosave.lunoryx");}
 static bool SaveRecoverySnapshot(){
-    try{auto text=StudioProjectJson(g_OpenedProject.empty()?std::string(g_ProjectPath):g_OpenedProject).dump();if(text.size()>32*1024*1024)throw std::runtime_error("Recovery exceeds 32 MiB limit");WriteAssetFileAtomic(ProjectRecoveryPath(),text.data(),text.size());return true;}
+    try{
+        // Re-read the destination every time. Skip parsing only on an exact
+        // byte match with our last successful write (one bounded snapshot).
+        static std::string lastPath,lastSnapshot;
+        auto recovery=ProjectRecoveryPath();
+        auto text=StudioProjectJson(g_OpenedProject.empty()?std::string(g_ProjectPath):g_OpenedProject).dump();
+        if(text.size()>32*1024*1024)throw std::runtime_error("Recovery exceeds 32 MiB limit");
+        if (AssetExists(recovery)) {
+          const auto prior=ReadAssetFile(recovery,32*1024*1024);
+          if(recovery==lastPath) {
+            if(prior.size()!=lastSnapshot.size() || std::memcmp(prior.data(),lastSnapshot.data(),prior.size())!=0)
+              throw std::runtime_error("Recovery file changed externally; move it to a safe location before retrying");
+            if(text==lastSnapshot)return true;
+          } else {
+            CheckJsonBudget(prior.begin(),prior.end());
+            CheckProjectScriptProfile(nlohmann::json::parse(prior));
+          }
+        }
+        WriteAssetFileAtomic(recovery,text.data(),text.size());
+        lastPath.swap(recovery);
+        lastSnapshot.swap(text);
+        return true;
+    }
     catch(const std::exception& e){AppendConsole(std::string("Recovery save failed: ")+e.what()+"\n");return false;}
 }
 static bool LoadStudioProject(const std::string& path) {
@@ -242,6 +264,7 @@ static bool LoadStudioProject(const std::string& path) {
         CheckJsonBudget(data.begin(),data.end());
         size_t nodes=0;
         nlohmann::json root=nlohmann::json::parse(data.begin(),data.end(),[&](int depth,nlohmann::json::parse_event_t,nlohmann::json&){if(depth>128||++nodes>4000000)throw std::runtime_error("Project structure exceeds parsing budget");return true;});
+        CheckProjectScriptProfile(root);
         const int schema=ReadInteger(root.at("schema"),1,ProjectMigration::CurrentSchema);
         if(root.contains("format_version")&&ReadInteger(root.at("format_version"),1,ProjectMigration::CurrentSchema)!=schema)throw std::runtime_error("Project schema and format version disagree");
         const auto& saved=root.at("objects");if(!saved.is_array()||saved.size()>10000)throw std::runtime_error("Invalid object count");
@@ -274,7 +297,7 @@ static bool LoadStudioProject(const std::string& path) {
         }
         auto scripts=std::unique_ptr<ScriptDocuments>(new ScriptDocuments());
         const auto& docs=root.at("scripts");if(!docs.is_array()||docs.size()>kScriptSlots)throw std::runtime_error("Invalid script count");
-        for(size_t i=0;i<docs.size();++i){auto name=docs[i].at("name").get<std::string>(),code=docs[i].at("code").get<std::string>();if(name.size()>63||code.size()>65535||name.find('\0')!=std::string::npos||code.find('\0')!=std::string::npos)throw std::runtime_error("Invalid script document");if(root.contains("project")&&path.substr(path.find_last_of("/\\")==std::string::npos?0:path.find_last_of("/\\")+1)=="project.lunoryx"&&docs[i].contains("file")){auto file=docs[i].at("file").get<std::string>();if(file.compare(0,8,"scripts/")!=0)throw std::runtime_error("Script file must stay in scripts/");auto source=ProjectAssetPath(file,path);if(AssetExists(source)){auto bytes=ReadAssetFile(source,65535);code.assign(bytes.begin(),bytes.end());if(code.find('\0')!=std::string::npos)throw std::runtime_error("Script file contains NUL");}}auto& doc=(*scripts)[i];doc.Allocated=true;doc.Language=docs[i].contains("language")?ReadInteger(docs[i].at("language"),0,1):0;doc.Module=docs[i].value("module",false);doc.Open=docs[i].value("open",true);std::snprintf(doc.Name,sizeof(doc.Name),"%s",name.c_str());code=CheckedScriptText(std::move(code));std::snprintf(doc.Code,sizeof(doc.Code),"%s",code.c_str());}
+        for(size_t i=0;i<docs.size();++i){auto name=docs[i].at("name").get<std::string>(),code=docs[i].at("code").get<std::string>();if(name.size()>63||code.size()>65535||name.find('\0')!=std::string::npos||code.find('\0')!=std::string::npos)throw std::runtime_error("Invalid script document");if(root.contains("project")&&path.substr(path.find_last_of("/\\")==std::string::npos?0:path.find_last_of("/\\")+1)=="project.lunoryx"&&docs[i].contains("file")){auto file=docs[i].at("file").get<std::string>();if(file.compare(0,8,"scripts/")!=0)throw std::runtime_error("Script file must stay in scripts/");auto source=ProjectAssetPath(file,path);if(AssetExists(source)){auto bytes=ReadAssetFile(source,65535);code.assign(bytes.begin(),bytes.end());if(code.find('\0')!=std::string::npos)throw std::runtime_error("Script file contains NUL");}}auto& doc=(*scripts)[i];doc.Allocated=true;doc.Module=docs[i].value("module",false);doc.Open=docs[i].value("open",true);std::snprintf(doc.Name,sizeof(doc.Name),"%s",name.c_str());code=CheckedScriptText(std::move(code));std::snprintf(doc.Code,sizeof(doc.Code),"%s",code.c_str());}
         CheckUniqueScriptNames(*scripts);
         float top[3],bottom[3];ReadVector(root.at("sky_top"),top,true);ReadVector(root.at("sky_bottom"),bottom,true);
         int preset=ReadInteger(root.at("sky_preset"),0,2);if(preset<0||preset>2)throw std::runtime_error("Unknown sky preset");
@@ -290,7 +313,6 @@ static bool LoadStudioProject(const std::string& path) {
         StudioGameSettings game;
         if(root.contains("game"))game=ReadGameSettings(root["game"],path);
         // Commit only after the complete document has passed validation. Never execute loaded scripts.
-        StopManagedScripts();
         UnloadAllStudioSounds();ClearStudioTextures();g_PlaySoundSnapshot.clear();g_PlayGame=StudioGameSettings();
         for(const auto& o:objects)ReserveObjectId(o.Id);
         for(auto& sound:sounds)sound.Id=NewObjectId();
@@ -300,7 +322,6 @@ static bool LoadStudioProject(const std::string& path) {
         g_Objects.swap(objects);g_Studio.Scripts.swap(*scripts);std::copy(top,top+3,g_SkyTop);std::copy(bottom,bottom+3,g_SkyBottom);g_SkyPreset=preset;
         g_Physics.Continuous=continuous;g_Physics.DroppedTime=0;g_Physics.Gravity=gravity;g_Physics.Ground=ground;g_Physics.Accumulator=0;g_PhysicsRunning=false;g_SimulationRunning=false;g_PlaySnapshot.clear();g_SelectedObjectIndex=-1;
         g_Studio.RequestDocument=-2;g_Studio.ActiveScript=0;g_Studio.HasSculptUndo=false;g_ObjectHistory.Clear();g_ObjectHistory.Capture(g_Objects);
-        g_CSharpTrusted=false;
         g_ProjectDirectory=root.contains("project")?CanonicalAssetPath(PathDirectory(AbsoluteAssetPath(path))):std::string();g_ProjectName=projectName;g_ShowProjectPicker=false;
         ScriptAssetRoot()=g_ProjectDirectory;
         if(path.compare(0,sizeof("/__lunoryx_bundle__/")-1,"/__lunoryx_bundle__/")==0)ScriptAssetRoot()="/__lunoryx_bundle__";

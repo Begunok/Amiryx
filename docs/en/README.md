@@ -61,7 +61,7 @@ Open Window > Debugger. Start Play, then Pause to freeze Lua, animation and phys
 - Frame time, draw calls, triangles, culling and geometry cache counters help isolate slow scenes.
 - Last Lua traceback keeps the latest script error with stack frames. Output retains earlier messages. Clear errors clears the inspector entry.
 - Runtime callback errors pause Lua and Play; Stop or fix the script and Resume.
-Lua has shared instruction/memory limits and restricted libraries. Arbitrary file/process libraries and native/external modules are unavailable; require resolves project script modules only. Infinite loops stop with a budget error. C# runs with user OS permissions and requires session trust; its worker has a deadline.
+Lua has shared instruction/memory limits and restricted libraries. Arbitrary file/process libraries and native/external modules are unavailable; require resolves project script modules only. Infinite loops stop with a budget error.
 
 ## 05 · Rendering and assets
 

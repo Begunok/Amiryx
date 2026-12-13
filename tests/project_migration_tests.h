@@ -1,6 +1,6 @@
 #pragma once
 static void CheckProjectMigration(){
-  StopSimulation();StopManagedScripts();
+  StopSimulation();
   auto folder=ProjectFS::temp_directory_path()/ProjectFS::u8path("Lunoryx migration Проект "+std::to_string(std::random_device{}()));
   assert(CreateProjectFolder("Migration",folder.u8string()));
   auto manifest=g_OpenedProject,source=ConfinedAssetPath("scripts/Main.amiryx",g_ProjectDirectory);
@@ -27,6 +27,59 @@ static void CheckProjectMigration(){
   auto stableSource=ReadAssetFile(source),stableManifest=ReadAssetFile(manifest);
   StartSimulation();assert(g_PhysicsRunning);std::strcpy(StudioScripts()[0].Code,"-- Play edit must not be saved\n");
   assert(!SaveCurrentProject());assert(ReadAssetFile(source)==stableSource&&ReadAssetFile(manifest)==stableManifest);StopSimulation();
+
+  // Legacy sources are never opened as Lua, even when the manifest tries
+  // to give a .cs file a Lua display name. Save and sync fail before writes.
+  const auto legacySource=ConfinedAssetPath("scripts/Old.CS",g_ProjectDirectory);
+  const std::string sentinel="-- not a Lua script: preserve these bytes";
+  WriteAssetFileAtomic(legacySource,sentinel.data(),sentinel.size());
+  const auto untouched=ReadAssetFile(legacySource);
+  const auto initialHash=CompleteDocumentHash();
+  const std::string current=StudioScripts()[0].Name;
+  for (int kind=0;kind<7;++kind) {
+    auto unsupported=nlohmann::json::parse(stableManifest);
+    auto &doc=unsupported["scripts"][0];
+    if(kind==0) doc["language"]=1;
+    if(kind==1) doc["name"]="Old.CS";
+    if(kind==2) doc["file"]="scripts/Old.CS";
+    if(kind==3) unsupported["game"]["managed_runtime"]=true;
+    if(kind==4) {doc["language"]=1;unsupported["format_version"]=3;unsupported["schema"]=3;}
+    if(kind==5) doc["language"]=2;
+    if(kind==6) {doc.erase("language");doc["name"]="Old.csx";}
+    doc["code"]="add_object('must not run','cube')";
+    const auto bytes=unsupported.dump();
+    WriteAssetFileAtomic(manifest,bytes.data(),bytes.size());
+    const auto diskBefore=ReadAssetFile(manifest);
+    assert(!OpenProjectFolder(folder.u8string()));
+    assert(CompleteDocumentHash()==initialHash && g_OpenedProject==manifest);
+    assert(std::string(StudioScripts()[0].Name)==current && !g_PhysicsRunning);
+    assert(g_ConsoleOutput.find("Amiryx Scripting (.amiryx)")!=std::string::npos);
+    assert(!SyncProjectFiles() && !SaveStudioProject(manifest));
+    assert(ReadAssetFile(manifest)==diskBefore && ReadAssetFile(source)==stableSource);
+    assert(ReadAssetFile(legacySource)==untouched);
+    if(kind==0) {
+      auto autosave=ProjectRecoveryPath();
+      WriteAssetFileAtomic(autosave,bytes.data(),bytes.size());
+      assert(!SaveRecoverySnapshot() && ReadAssetFile(autosave)==diskBefore);
+      RemoveAssetFile(autosave);
+      assert(SaveRecoverySnapshot() && SaveRecoverySnapshot());
+      auto changed=ReadAssetFile(autosave);
+      changed.back()=' ';
+      WriteAssetFileAtomic(autosave,changed.data(),changed.size());
+      assert(!SaveRecoverySnapshot() && ReadAssetFile(autosave)==changed);
+      WriteAssetFileAtomic(autosave,bytes.data(),bytes.size());
+      assert(!SaveRecoverySnapshot() && ReadAssetFile(autosave)==diskBefore);
+      RemoveAssetFile(autosave);
+    }
+  }
+  WriteAssetFileAtomic(manifest,stableManifest.data(),stableManifest.size());
+  auto legacyLua=nlohmann::json::parse(stableManifest);
+  legacyLua["scripts"][0].erase("language");
+  const auto noLanguage=legacyLua.dump();
+  WriteAssetFileAtomic(manifest,noLanguage.data(),noLanguage.size());
+  assert(OpenProjectFolder(folder.u8string()) && ReadAssetFile(source)==stableSource);
+  WriteAssetFileAtomic(manifest,stableManifest.data(),stableManifest.size());
+  std::cout<<"PASS: unsupported scripts rejected before load, sync, save and recovery; legacy Lua opens\n";
 
   auto invalid=ConfinedAssetPath("invalid.lunoryx",g_ProjectDirectory);
   auto future=nlohmann::json::parse(stableManifest);future["schema"]=5;future["format_version"]=5;auto text=future.dump();WriteAssetFileAtomic(invalid,text.data(),text.size());

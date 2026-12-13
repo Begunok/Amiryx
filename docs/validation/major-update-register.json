@@ -418,21 +418,20 @@
       "phase": "F0",
       "status": "contract",
       "title": {
-        "ru": "C# с правами пользователя",
-        "en": "C# runs with user OS permissions"
+        "ru": "Миграция старых скриптов",
+        "en": "Legacy script migration"
       },
       "source": [
-        "src/scripting/csharp_bridge.h",
-        "src/editor/project_workspace.h",
-        "extensions/csharp/Program.cs"
+        "src/editor/editor_project.h",
+        "src/runtime/game_project.h"
       ],
       "plan": {
-        "ru": "Сохранить trust на сеанс и deadlines. Не называть worker песочницей. Новые API движка офлайн; произвольный доверенный C# сохраняет OS-доступ, включая потенциальную сеть.",
-        "en": "Preserve session trust and deadlines; do not describe the worker as an OS sandbox. New engine APIs remain offline; arbitrary trusted C# retains OS access, including possible network access."
+        "ru": "Удалить среду C#; сохранить исходные проекты для явной миграции на Lua.",
+        "en": "Remove managed execution; keep original projects intact for explicit migration to Lua."
       },
       "test": {
-        "ru": "Нет запуска до trust; новый проект/загрузка сбрасывает доверие по контракту; timeout, crash, kill/reap, повторный запуск; секреты пака не передавать скриптам.",
-        "en": "No execution before trust; project/load trust lifecycle; timeout/crash/kill/reap/restart; never expose package secrets to scripts."
+        "ru": "Не исполнять и не перезаписывать проект с устаревшими скриптами; Lua-проекты открываются и собираются.",
+        "en": "Do not execute or overwrite a project with unsupported scripts; Lua projects still open and export."
       },
       "origin_ids": []
     },
@@ -447,12 +446,11 @@
       "source": [
         "docs/validation/dependency-runtime.json",
         "NOTICE",
-        "extensions/csharp/packages.lock.json",
         "tools/generate_sbom.py"
       ],
       "plan": {
-        "ru": "Сохранить pinned/locked зависимости и GPL/NOTICE. Снимок .NET от 2026-11-10 не считать свежим аудитом. Любую новую вендорную зависимость согласовать; не скачивать новые пакеты в этой части работы.",
-        "en": "Preserve pinned/locked dependencies and GPL/NOTICE. The 2026-11-10 .NET snapshot is not a fresh advisory audit. Obtain approval for new vendored dependencies; do not download new packages in this stage."
+        "ru": "Сохранить pinned/locked зависимости и GPL/NOTICE. Любую новую вендорную зависимость согласовать; не скачивать новые пакеты в этой части работы.",
+        "en": "Preserve pinned/locked dependencies and GPL/NOTICE. Obtain approval for new vendored dependencies; do not download new packages in this stage."
       },
       "test": {
         "ru": "SBOM/хеши/лицензии/lockfile; повторяемая сборка из имеющегося кэша; обновление по конкретному подтверждённому advisory отдельно.",
@@ -792,8 +790,8 @@
         ".github/workflows/release.yml"
       ],
       "plan": {
-        "ru": "Девять групп 1.3.1 сохранять обязательно. Публикация только exact-SHA native CI + sanitizers + graphics + packaged C# game + свежее UI-видео; четыре assets, SBOM/checksums в ZIP, теги immutable.",
-        "en": "Keep all nine 1.3.1 regression groups. Publish only exact-SHA native CI + sanitizers + graphics + packaged C# gameplay + fresh UI video; four assets, internal SBOM/checksums, immutable tags."
+        "ru": "Девять групп 1.3.1 сохранять обязательно. Публикация только exact-SHA native CI + sanitizers + graphics + packaged Lua game + свежее UI-видео; четыре assets, SBOM/checksums в ZIP, теги immutable.",
+        "en": "Keep all nine 1.3.1 regression groups. Publish only exact-SHA native CI + sanitizers + graphics + packaged Lua gameplay + fresh UI video; four assets, internal SBOM/checksums, immutable tags."
       },
       "test": {
         "ru": "Полный gate; несовпадающий SHA/неуспешный job/старое видео/лишний asset отклоняются; no-credential signing не выдаётся за verified.",
@@ -1024,8 +1022,8 @@
         "src/runtime/gameplay_runtime.h"
       ],
       "plan": {
-        "ru": "Есть trigger_contains; добавить общие query результаты со stable IDs, normals/distance и filtering в Lua/C#.",
-        "en": "trigger_contains exists; add shared stable-ID/normal/distance queries and Lua/C# filtering."
+        "ru": "Есть trigger_contains; добавить общие query результаты со stable IDs, normals/distance и filtering в Lua.",
+        "en": "trigger_contains exists; add shared stable-ID/normal/distance queries and Lua filtering."
       },
       "test": {
         "ru": "Closest/all hits, inside/zero ray, нормализация, mask symmetry, deleted entities, API parity.",
@@ -1338,8 +1336,8 @@
         "en": "Dedicated per-game local save root and bounded versioned slots; atomic writes, migrations and recovery; editor recovery is not game saves."
       },
       "test": {
-        "ru": "Traversal/NUL/symlink/reparse, interrupted writes, old/new version, malformed state, слот после relocation; Lua/C# parity.",
-        "en": "Traversal/NUL/symlink/reparse, interrupted writes, old/new versions, malformed state, relocated game; Lua/C# parity."
+        "ru": "Traversal/NUL/symlink/reparse, interrupted writes, old/new version, malformed state, слот после relocation; Lua integration.",
+        "en": "Traversal/NUL/symlink/reparse, interrupted writes, old/new versions, malformed state, relocated game; Lua integration."
       },
       "origin_ids": [],
       "evidence": {"tests": ["tests/game_saves_tests.cpp"], "validation": "docs/validation/amiryx-1.4.0-wave1.md"}
@@ -1507,12 +1505,11 @@
       "phase": "P2",
       "status": "partial",
       "title": {
-        "ru": "Hot reload Lua/C#",
-        "en": "Lua/C# hot reload"
+        "ru": "Hot reload Lua",
+        "en": "Lua hot reload"
       },
       "source": [
         "src/editor/code_editor.h",
-        "src/scripting/csharp_bridge.h",
         "src/scripting/luaryx_runtime.h"
       ],
       "plan": {
@@ -1543,8 +1540,8 @@
         "en": "Expose new input/physics/save services through stable IDs; timers/tweens use simulation time and clear on Stop/load."
       },
       "test": {
-        "ru": "Pause/step/restart, canceled callback, cap/recursion, destroyed entity, Lua/C# parity и sandbox enforcement.",
-        "en": "Pause/step/restart, canceled callbacks, caps/recursion, destroyed entities, Lua/C# parity/sandbox enforcement."
+        "ru": "Pause/step/restart, canceled callback, cap/recursion, destroyed entity, Lua confinement enforcement.",
+        "en": "Pause/step/restart, canceled callbacks, caps/recursion, destroyed entities, Lua confinement enforcement."
       },
       "origin_ids": [],
       "evidence": {"tests": ["tests/v13_regressions.h", "tests/project_migration_tests.h"], "validation": "docs/validation/amiryx-1.4.0-wave1.md"}

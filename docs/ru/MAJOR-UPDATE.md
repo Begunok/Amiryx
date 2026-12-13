@@ -8,7 +8,7 @@
 
 0. Реестр, сверка кода, базовые проверки и актуальная EN/RU справка — эта часть.
 1. F0: безопасность/краши/ресурсы → корректность: доверие паков, budget stress, подготовка signing CI, сохранение всех текущих границ.
-2. P1: сначала scene/format/API contracts и миграции; затем skeleton/physics, material/render/modeling, game saves/input. Каждая вертикальная часть: runtime + editor + persistence + Lua/C# + тесты; изолированная математическая функция не считается готовой фичей.
+2. P1: сначала scene/format/API contracts и миграции; затем skeleton/physics, material/render/modeling, game saves/input. Каждая вертикальная часть: runtime + editor + persistence + Lua + тесты; изолированная математическая функция не считается готовой фичей.
 3. P2: audio/GUI/script/asset/UX и стабилизация экспериментального поверх работающего P1.
 4. P3 не начинать до завершения согласованных P1/P2. Major-релиз только после согласованного объёма и полного gate.
 
@@ -61,15 +61,9 @@
 
 Подготовка: [опциональная подпись в CI](RELEASE-SIGNING.md); policy-тесты прошли локально. Настоящая подпись и нотарификация с сертификатами не проверены.
 
-### LIMIT-04 — C# с правами пользователя
+### LIMIT-04 — Миграция старых скриптов
 
-Статус: Сохранить явный контракт.
-
-Код: [csharp_bridge.h](../../src/scripting/csharp_bridge.h), [project_workspace.h](../../src/editor/project_workspace.h), [Program.cs](../../extensions/csharp/Program.cs).
-
-План: Сохранить trust на сеанс и deadlines. Не называть worker песочницей. Новые API движка офлайн; произвольный доверенный C# сохраняет OS-доступ, включая потенциальную сеть.
-
-Тест: Нет запуска до trust; новый проект/загрузка сбрасывает доверие по контракту; timeout, crash, kill/reap, повторный запуск; секреты пака не передавать скриптам.
+Контракт: в 1.4.0 нет среды C#. Проекты, объявляющие такие скрипты, отклоняются без исполнения или перезаписи исходных файлов. Переносите скрипты на Lua в отдельной копии проекта.
 
 ### LIMIT-05 — Нет полного аудита сторонних зависимостей
 
@@ -77,7 +71,7 @@
 
 Код: [dependency-runtime.json](../../docs/validation/dependency-runtime.json), [NOTICE](../../NOTICE), [packages.lock.json](../../extensions/csharp/packages.lock.json), [generate_sbom.py](../../tools/generate_sbom.py).
 
-План: Сохранить pinned/locked зависимости и GPL/NOTICE. Снимок .NET от 2026-11-10 не считать свежим аудитом. Любую новую вендорную зависимость согласовать; не скачивать новые пакеты в этой части работы.
+План: Сохранить pinned/locked зависимости и GPL/NOTICE. Любую новую вендорную зависимость согласовать; не скачивать новые пакеты в этой части работы.
 
 Тест: SBOM/хеши/лицензии/lockfile; повторяемая сборка из имеющегося кэша; обновление по конкретному подтверждённому advisory отдельно.
 
@@ -189,7 +183,7 @@
 
 Код: [v131_regressions.h](../../tests/v131_regressions.h), [core_tests.cpp](../../tests/core_tests.cpp), [viewport_postprocess_tests.cpp](../../tests/viewport_postprocess_tests.cpp), [render_parity_tests.cpp](../../tests/render_parity_tests.cpp), [test_release_safety.py](../../tools/test_release_safety.py), [release.yml](../../.github/workflows/release.yml).
 
-План: Девять групп 1.3.1 сохранять обязательно. Публикация только exact-SHA native CI + sanitizers + graphics + packaged C# game + свежее UI-видео; четыре assets, SBOM/checksums в ZIP, теги immutable.
+План: Девять групп 1.3.1 сохранять обязательно. Публикация только exact-SHA native CI + sanitizers + graphics + packaged Lua game + свежее UI-видео; четыре assets, SBOM/checksums в ZIP, теги immutable.
 
 Тест: Полный gate; несовпадающий SHA/неуспешный job/старое видео/лишний asset отклоняются; no-credential signing не выдаётся за verified.
 
@@ -306,7 +300,7 @@
 
 Код: [game_bindings.h](../../src/scripting/game_bindings.h), [gameplay_runtime.h](../../src/runtime/gameplay_runtime.h).
 
-План: Есть trigger_contains; добавить общие query результаты со stable IDs, normals/distance и filtering в Lua/C#.
+План: Есть trigger_contains; добавить общие query результаты со stable IDs, normals/distance и filtering в Lua.
 
 Тест: Closest/all hits, inside/zero ray, нормализация, mask symmetry, deleted entities, API parity.
 
@@ -448,7 +442,7 @@
 
 План: Отдельный per-game local save root и bounded versioned slots; атомарные writes, миграции и recovery; scene editing recovery не выдавать за game saves.
 
-Тест: Traversal/NUL/symlink/reparse, interrupted writes, old/new version, malformed state, слот после relocation; Lua/C# parity.
+Тест: Traversal/NUL/symlink/reparse, interrupted writes, old/new version, malformed state, слот после relocation; Lua integration.
 
 ### P1-INPUT-01 — Ребинд ввода
 
@@ -535,7 +529,7 @@
 
 Тест: Missing keys, UTF-8 text/font coverage, focus disabled/hidden widgets, no external font/service lookup.
 
-### P2-SCRIPT-01 — Hot reload Lua/C#
+### P2-SCRIPT-01 — Hot reload Lua
 
 Статус: Частично.
 
@@ -553,7 +547,7 @@
 
 План: Связать новые input/physics/save services через stable IDs; timer/tween работают по simulation clock и очищаются при Stop/load.
 
-Тест: Pause/step/restart, canceled callback, cap/recursion, destroyed entity, Lua/C# parity и sandbox enforcement.
+Тест: Pause/step/restart, canceled callback, cap/recursion, destroyed entity, Lua confinement enforcement.
 
 ### P2-SCRIPT-03 — Автодополнение, шаблоны и профайлер
 
@@ -725,4 +719,4 @@
 
 Нативный baseline CI 1.3.1: https://github.com/kittkanev/Lunoryx/actions/runs/43246269279. Parser endurance: https://github.com/kittkanev/Lunoryx/actions/runs/43703840148. Это историческое evidence точного baseline SHA; Windows/macOS не запускались заново в текущей Linux-среде.
 
-Релиз-гейт: native CI каждой заявленной платформы, ASan/UBSan/leaks, graphics lifecycle, relocated packaged C# gameplay, свежее настоящее UI-видео. Ровно четыре загруженных assets: Windows ZIP, universal macOS ZIP, Verification.mp4, Audit-report.html; SBOM/checksums и лицензии внутри архивов. Сертификаты не предоставлены: не заявлять Authenticode/Developer ID/notarization. Новые security-дефекты сообщать владельцу приватно; не публиковать issue/эксплойт.
+Релиз-гейт: native CI каждой заявленной платформы, ASan/UBSan/leaks, graphics lifecycle, relocated packaged Lua gameplay, свежее настоящее UI-видео. Ровно четыре загруженных assets: Windows ZIP, universal macOS ZIP, Verification.mp4, Audit-report.html; SBOM/checksums и лицензии внутри архивов. Сертификаты не предоставлены: не заявлять Authenticode/Developer ID/notarization. Новые security-дефекты сообщать владельцу приватно; не публиковать issue/эксплойт.

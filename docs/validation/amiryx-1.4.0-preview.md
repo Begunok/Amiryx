@@ -26,12 +26,8 @@ and resource handling; CI/signing/provenance. This was bounded static
 verification, not exhaustive vulnerability testing or a security certification.
 
 - Linux `make test` now includes the existing anchored asset I/O tests.
-- Managed responses validate the queue limit and log array before any
-  scene/queue changes, and stage pending messages before applying commands.
-- Preserve explicit editor trust prompts for C#. A packaged game is an
-  executable and can run managed code with ordinary OS permissions.
-- Open follow-up checks include native Windows worker shutdown/cancellation,
-  macOS resource limits, packaging timeouts, and signed native artifacts.
+- The earlier preview included a managed scripting worker. Current 1.4.0 removes it; legacy project files require explicit migration without rewriting sources.
+- Open follow-up checks include native packaging, packaging timeouts, and signed native artifacts.
 - The manual regeneration, artifact naming and release-safety unit tests
   do not prove a signed native Windows or macOS build.
 

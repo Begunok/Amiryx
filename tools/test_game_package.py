@@ -13,7 +13,6 @@ import tempfile
 import zlib
 
 engine = Path(sys.argv[1]).resolve()
-managed = '--managed' in sys.argv[2:]
 Path("build").mkdir(exist_ok=True)
 with tempfile.TemporaryDirectory(prefix='Lunoryx ') as root:
     key_file=Path(root)/'external-package.key'
@@ -61,9 +60,6 @@ function on_update(dt)
     if curve_previous_update then curve_previous_update(dt) end
 end
 """
-    if managed:
-        document['scripts'][0]['code'] += "\nlocal previous_update=on_update\nlocal managed_ready=false\nfunction on_message(name,value)\n if name=='packaged_csharp' and tonumber(value)==42 then managed_ready=true end\nend\nfunction on_update(dt)\n assert(managed_ready,'Packaged C# worker/message missing')\n if previous_update then previous_update(dt) end\nend\n"
-        document['scripts'].append(dict(name='Packaged.cs',code='using Luaryx; public class Packaged:Script { public override void OnStart(){Scene.Emit("packaged_csharp",42);} }',language=1,module=False,open=False))
     source_assets = directory / 'assets'
     source_assets.mkdir()
     (source_assets / 'pickup.wav').write_bytes((base64.b64decode(document['sounds'][0]['data']['base64']) if isinstance(document['sounds'][0]['data'],dict) else bytes(document['sounds'][0]['data'])))
@@ -121,28 +117,6 @@ end
             assert ctypes.string_at(data,kernel.SizeofResource(module,resource))==png,'EXE still uses Studio icon'
         finally:kernel.FreeLibrary(module)
     payload = game.read_bytes()
-    if managed:
-        # Reproduce accidental private-key placement below the runtime tree.
-        fake_install=Path(root)/'fake-install';fake_install.mkdir()
-        fake_packer=fake_install/engine.name;shutil.copy2(engine,fake_packer)
-        if os.name=='nt':
-            for dll in engine.parent.glob('*.dll'):shutil.copy2(dll,fake_install/dll.name)
-        fake_runtime=fake_install/'Runtime';fake_runtime.mkdir()
-        fake_worker=fake_runtime/('Luaryx.Worker.exe' if os.name=='nt' else 'Luaryx.Worker')
-        fake_worker.write_bytes(b'never executed')
-        private=fake_runtime/'private.key'
-        subprocess.run([engine,'--generate-package-key',private],check=True,timeout=30)
-        invalid_env=dict(os.environ,LUNORYX_PACKAGE_KEY_FILE=str(private))
-        rejected=subprocess.run([fake_packer,'--build-game',project,game],env=invalid_env,capture_output=True,text=True,encoding="utf-8",timeout=60)
-        assert rejected.returncode!=0 and 'active package key' in rejected.stderr,rejected.stderr
-        assert game.read_bytes()==payload
-        # A copied key under a different inode/name must also be rejected.
-        private.write_bytes(key)
-        if os.name!='nt':private.chmod(0o600)
-        invalid_env['LUNORYX_PACKAGE_KEY_FILE']=str(key_file)
-        rejected=subprocess.run([fake_packer,'--build-game',project,game],env=invalid_env,capture_output=True,text=True,encoding="utf-8",timeout=60)
-        assert rejected.returncode!=0 and 'active authentication key' in rejected.stderr,rejected.stderr
-        assert game.read_bytes()==payload and key_file.read_bytes()==key
     # Invalid icons fail transactionally, without replacing a working output.
     icon.write_bytes(b'not a png')
     assert subprocess.run([engine,'--build-game',project,game],capture_output=True,timeout=60).returncode!=0
@@ -229,5 +203,5 @@ end
             assert Path(capture).is_file(), 'Gameplay completed without producing the required screenshot'
     output = Path('build')
     output.mkdir(exist_ok=True)
-    shutil.copy2(shipping, output / ('GemTrail-managed.exe' if managed else 'GemTrail.exe'))
+    shutil.copy2(shipping, output / 'GemTrail.exe')
 print('PASS: native single-executable packer, UTF-8 paths, relocation, removed source, corrupted payload, overlap and nesting rejection')

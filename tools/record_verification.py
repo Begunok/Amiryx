@@ -1,7 +1,7 @@
 """Record real native UI interaction on a 1440x900 X11 display.
 
-Requires Xvfb (or a display of that size), ffmpeg, xdotool, the built editor and
-its self-contained Runtime directory. No rendered frames are fabricated.
+Requires Xvfb (or a display of that size), ffmpeg, xdotool, xclip and the built editor.
+No rendered frames are fabricated.
 """
 import argparse
 import json
@@ -22,7 +22,7 @@ def run(*args,**kwargs):return subprocess.run(args,check=True,**kwargs)
 def xd(*args):run('xdotool',*map(str,args),stdout=subprocess.DEVNULL)
 
 with tempfile.TemporaryDirectory(prefix='lunoryx-video-') as directory:
-    root=Path(directory);project=root/'InteropDemo'
+    root=Path(directory);project=root/'ScriptingDemo'
     environment=dict(os.environ,XDG_DATA_HOME=str(root/'preferences'),LIBGL_ALWAYS_SOFTWARE='1')
     log=(output.parent/'video-session.log').open('w')
     application=subprocess.Popen([str(binary)],cwd=root,env=environment,stdout=log,stderr=log)
@@ -53,35 +53,35 @@ with tempfile.TemporaryDirectory(prefix='lunoryx-video-') as directory:
                 xd('type','--clearmodifiers','--delay','18','--file',source);time.sleep(2)
         xd('windowfocus',window);time.sleep(2)
         x,y=(w-760)//2,(h-510)//2
-        click(x+160,y+106);xd('keydown','ctrl','a');time.sleep(.05);xd('keyup','a','ctrl');time.sleep(.7);type_code('Interop Demo')
+        click(x+160,y+106);xd('keydown','ctrl','a');time.sleep(.05);xd('keyup','a','ctrl');time.sleep(.7);type_code('Scripting Demo')
         click(x+160,y+134);type_code(str(project));click(x+65,y+161);time.sleep(1)
         if not (project/'project.lunoryx').exists():raise RuntimeError('Project creation failed')
-        # Open the normal Lua entry and register a receiver before running C#.
+        # Edit the default script through the real code editor, then run it.
         click(370,91);click(430,240);xd('keydown','ctrl','a');time.sleep(.05);xd('keyup','a','ctrl');time.sleep(.7)
-        type_code('function on_message(name, value)\nprint("Lua received " .. name .. ": " .. value)\nend\nlocal cube=amiryx.find("ManagedCube")\nif cube then cube:property("fromLua",42); print("Lua sees stable entity ID",cube.id) end\n')
-        click(280,119);time.sleep(1)
-        # Explorer -> create a real C# script, then edit and compile it.
-        click(w-260,155);click(w-205,213);time.sleep(1)
-        if not (project/'scripts/Script2.cs').exists():raise RuntimeError(f'Explorer creation failed; window geometry: {geometry}')
-        click(430,240);xd('keydown','ctrl','a');time.sleep(.05);xd('keyup','a','ctrl');time.sleep(.7)
-        type_code('using Luaryx;\npublic sealed class Demo : Script {\npublic override void OnStart() {\nvar cube=Scene.Create("ManagedCube");\ncube.Position=new Vector3(0,1,0);\nScene.Log("C# created the shared scene entity");\nScene.Emit("ready",7);\n}\n}\n')
-        click(280,119);time.sleep(17)
-        click(230,11);time.sleep(3)
-        # Run Lua again against the entity created by C#.
-        click(370,91);click(280,119);time.sleep(3);click(230,11);time.sleep(3)
+        source = """local cube = amiryx.create('LuaCube', 'cube')
+cube:position(0, 1, 0)
+cube:property('score', 42)
+assert(amiryx.get(cube.id):property('score') == 42)
+print('Amiryx Scripting verified, entity', cube.id)
+"""
+        type_code(source)
+        xd('key','F5');time.sleep(3)
+        xd('key','ctrl+s');time.sleep(3)
         saved=json.loads((project/'project.lunoryx').read_text())
-        cube=next(o for o in saved['objects'] if o['name']=='ManagedCube')
-        assert cube['properties']['fromLua']['number']==42
-        assert any(d.get('language')==1 for d in saved['scripts'])
-        assert (project/'scripts/Main.amiryx').exists() and (project/'scripts/Script2.cs').exists()
-        # Show the scene created by the real script, then Play/Stop and save.
-        click(272,91);time.sleep(2);click(990,11);time.sleep(3);click(990,11);time.sleep(1)
-        click(230,11);time.sleep(2)
+        cube=next(o for o in saved['objects'] if o['name']=='LuaCube')
+        assert cube['properties']['score']['number']==42
+        assert all(d.get('language',0)==0 for d in saved['scripts'])
+        assert (project/'scripts/Main.amiryx').read_text().strip()==source.strip()
+        # Show the scene made by the script, then start/stop Play and save.
+        click(272,91);time.sleep(2);xd('key','F6');time.sleep(3);xd('key','F6');time.sleep(1)
+        xd('key','ctrl+s');time.sleep(2)
+        reopened=json.loads((project/'project.lunoryx').read_text())
+        assert next(o for o in reopened['objects'] if o['id']==cube['id'])['properties']['score']['number']==42
         (output.parent/'video-evidence.json').write_text(json.dumps(dict(
             passed=True,scene_entity_id=cube['id'],lua_property=42,
-            checks=['startup project selector','folder creation','Explorer C# script creation',
-                    'source editing','real C# compile','C# to Lua message','Lua to shared entity property',
-                    'project files on disk','Play and Stop']),indent=2)+'\n')
+            checks=['startup project selector','folder creation','Amiryx Scripting source editing',
+                    'F5 executes real Lua code','stable entity ID and property persisted',
+                    'project files on disk','Play and Stop input']),indent=2)+'\n')
     finally:
         if project.exists():shutil.copytree(project,output.parent/'video-project',dirs_exist_ok=True)
         if recorder:
@@ -91,4 +91,4 @@ with tempfile.TemporaryDirectory(prefix='lunoryx-video-') as directory:
         try:application.wait(timeout=5)
         except subprocess.TimeoutExpired:application.kill();application.wait()
         log.close()
-print(f'PASS: recorded real project/C#/Lua UI session: {output}')
+print(f'PASS: recorded real Amiryx Scripting UI session: {output}')

@@ -38,7 +38,7 @@ inline uint64_t StudioDocumentHash() {
   bytes(&g_Physics.Gravity, sizeof(float));
   bytes(&g_Physics.Ground, sizeof(bool));
   bytes(&g_Physics.Continuous,sizeof(bool));
-  for(const auto& doc:StudioScripts()){bytes(&doc.Allocated,sizeof(bool));if(doc.Allocated){bytes(doc.Name,std::strlen(doc.Name));bytes(doc.Code,std::strlen(doc.Code));bytes(&doc.Module,sizeof(bool));bytes(&doc.Language,sizeof(int));}}
+  for(const auto& doc:StudioScripts()){bytes(&doc.Allocated,sizeof(bool));if(doc.Allocated){bytes(doc.Name,std::strlen(doc.Name));bytes(doc.Code,std::strlen(doc.Code));bytes(&doc.Module,sizeof(bool));}}
   return h;
 }
 struct StudioHistory {
@@ -88,7 +88,7 @@ struct StudioHistory {
     s.Sky = g_SkyPreset;
     s.Physics = g_Physics;
     s.Game = g_Game;
-    for(size_t i=0;i<StudioScripts().size();++i){const auto& doc=StudioScripts()[i];if(doc.Allocated)s.Scripts.push_back({i,doc.Name,doc.Code,doc.Open,doc.Module,doc.Language});}
+    for(size_t i=0;i<StudioScripts().size();++i){const auto& doc=StudioScripts()[i];if(doc.Allocated)s.Scripts.push_back({i,doc.Name,doc.Code,doc.Open,doc.Module});}
     s.Hash = hash;
     size_t n = Size(s);
     if (n > 128 * 1024 * 1024) {LastCaptureRejected=true;Warning="Undo unavailable: this operation exceeds the 128 MiB history budget. Save a project checkpoint before continuing.";return;}
@@ -120,7 +120,7 @@ struct StudioHistory {
     g_Physics = s.Physics;
     g_Game = s.Game;
     for(auto& doc:StudioScripts())doc=ScriptDocument();
-    for(const auto& saved:s.Scripts){auto& doc=StudioScripts()[saved.Slot];doc.Allocated=true;doc.Open=saved.Open;doc.Module=saved.Module;doc.Language=saved.Language;std::snprintf(doc.Name,sizeof(doc.Name),"%s",saved.Name.c_str());std::snprintf(doc.Code,sizeof(doc.Code),"%s",saved.Code.c_str());}
+    for(const auto& saved:s.Scripts){auto& doc=StudioScripts()[saved.Slot];doc.Allocated=true;doc.Open=saved.Open;doc.Module=saved.Module;std::snprintf(doc.Name,sizeof(doc.Name),"%s",saved.Name.c_str());std::snprintf(doc.Code,sizeof(doc.Code),"%s",saved.Code.c_str());}
     g_SelectedSound = -1;
     g_SelectedObjectIndex = -1;
     g_SimulationRunning = false;

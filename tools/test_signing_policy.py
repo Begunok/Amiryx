@@ -35,7 +35,7 @@ class SigningPolicyTests(unittest.TestCase):
             for bad in [dict(status='unsigned',publisher_verified='false',source_sha='source'),dict(status='unsigned',publisher_verified=False,source_sha='wrong'),dict(status='authenticode',publisher_verified=True,source_sha='source',files=[])]:
                 path.write_text(json.dumps(bad))
                 with self.assertRaises(ValueError):artifact_status('windows',path,'source')
-            value=dict(status='authenticode',publisher_verified=True,source_sha='source',files=[dict(name=name,status='valid',timestamped=True) for name in ['engine.exe','Runtime/Luaryx.Worker.exe','Runtime/Luaryx.Worker.dll']])
+            value=dict(status='authenticode',publisher_verified=True,source_sha='source',files=[dict(name=name,status='valid',timestamped=True) for name in ['engine.exe']])
             path.write_text(json.dumps(value));self.assertTrue(artifact_status('windows',path,'source')['publisher_verified'])
             value=dict(status='developer_id_notarized',publisher_verified=True,source_sha='source',stapled=False,identity='Developer ID Application: Test',submission_id='test-fixture')
             path.write_text(json.dumps(value))

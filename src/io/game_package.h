@@ -295,7 +295,6 @@ static bool BuildStudioGame(const std::string &destination,
     for(size_t i=0;i<g_Objects.size();++i)for(size_t m=0;m<g_Objects[i].Materials.size();++m){const auto& material=g_Objects[i].Materials[m];if(!material.Image.empty()||!material.Texture.empty()){auto name=pack("assets/texture"+std::to_string(i)+"_"+std::to_string(m),MaterialImageBytes(material));project["objects"][i]["materials"][m]["texture"]=name;project["objects"][i]["materials"][m]["image"]=SaveBinary({});}}
     auto icon=(g_Game.IconData.empty()?ReadGameIcon(g_Game.IconPath):ValidateGameIcon(g_Game.IconData));
     if(!icon.empty()){assets["assets/game-icon.png"]=icon;project["game"]["icon"]="assets/game-icon.png";project["game"].erase("icon_data");}
-    if(HasManagedScripts())PackManagedRuntime(assets,project,packedBytes);
     auto text = project.dump();
     if (text.size() > 32 * 1024 * 1024)
       throw std::runtime_error("Game project exceeds 32 MiB budget");

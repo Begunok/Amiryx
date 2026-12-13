@@ -21,7 +21,7 @@ macOS secrets:
 - `LUNORYX_MACOS_SIGN_IDENTITY`: exact `Developer ID Application: ...` identity.
 - `LUNORYX_NOTARY_KEY_BASE64`, `LUNORYX_NOTARY_KEY_ID`, `LUNORYX_NOTARY_ISSUER_ID`: Apple notary API credentials.
 
-The Mac job uses a temporary keychain, signs nested Mach-O code and the bundle, submits a CI-only notarization request, requires `Accepted`, staples/validates the ticket and assesses Gatekeeper. Only the trusted C# worker receives JIT/native-library entitlements to preserve its existing full-OS-trust contract. The editor is not given those worker entitlements. Keychain/credential files are removed after the job. This path needs real native/certificate evidence before any positive publisher claim.
+The Mac job uses a temporary keychain, signs nested Mach-O code and the bundle, submits a CI-only notarization request, requires `Accepted`, staples/validates the ticket and assesses Gatekeeper. The app does not receive JIT or disabled-library-validation entitlements. Keychain/credential files are removed after the job. This path needs real native/certificate evidence before any positive publisher claim.
 
 No credentials means `unsigned` on Windows and `ad_hoc` on macOS, with `publisher_verified=false`. Partial configuration fails; readiness alone is `configured_unverified`. `BUILD-SIGNING.json` records actual outcomes, `SIGNING-PROVENANCE.json` binds them to source/run, and SBOM/checksums are generated again after signing/stapling. The report rejects unbound or incomplete positive metadata.
 

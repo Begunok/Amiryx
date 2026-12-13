@@ -1,4 +1,4 @@
-"""Merge independently tested arm64/x64 apps; preserve both managed runtimes."""
+"""Merge independently tested arm64/x64 apps."""
 import argparse
 import shutil
 import subprocess
@@ -19,7 +19,6 @@ for architecture, archive in [('arm', args.arm64), ('intel', args.x64)]:
 arm, intel = staging/'arm/Amiryx.app', staging/'intel/Amiryx.app'
 app = Path(args.output)
 shutil.copytree(arm, app, symlinks=True)
-shutil.copytree(intel/'Contents/Resources/CSharp/x64', app/'Contents/Resources/CSharp/x64', symlinks=True)
 native = [Path('Contents/MacOS/Amiryx')]
 native.extend(f.relative_to(arm) for f in (arm/'Contents/Frameworks').glob('*.dylib'))
 for relative in native:

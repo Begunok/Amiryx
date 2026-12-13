@@ -2244,8 +2244,7 @@ void TextEditor::ColorizeInternal()
 		const auto& blockStart = mLanguageDefinition.mCommentStart;
 		const auto& blockEnd = mLanguageDefinition.mCommentEnd;
 		const auto& lineStart = mLanguageDefinition.mSingleLineComment;
-		const bool singleQuotedStrings = mLanguageDefinition.mName == "Lua" ||
-			mLanguageDefinition.mName == "C#";
+		const bool singleQuotedStrings = mLanguageDefinition.mName == "Lua";
 		bool blockComment = false;
 		bool lineComment = false;
 		bool preprocessor = false;

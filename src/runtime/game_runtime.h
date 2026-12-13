@@ -21,16 +21,14 @@ static void StartSimulation() {
   InitLuaState();
   int startup = g_Game.StartupScript;
   if (startup >= 0 && size_t(startup) < kScriptSlots &&
-      g_Studio.Scripts[size_t(startup)].Allocated&&g_Studio.Scripts[size_t(startup)].Language==0)
+      g_Studio.Scripts[size_t(startup)].Allocated)
     RunStudioScript(size_t(startup));
-  StartManagedScripts();
   ResetGameplay();
   for (const auto &sound : g_Sounds)
     if (sound.Autoplay)
       PlayStudioSound(sound);
 }
 static void StopSimulation() {
-  StopManagedScripts();
   UnloadAllStudioSounds();
   if (g_PhysicsRunning) {
     g_Objects = std::move(g_PlaySnapshot);

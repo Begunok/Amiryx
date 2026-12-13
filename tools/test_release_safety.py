@@ -1,8 +1,12 @@
 """Regression tests for generated C++ and relocatable macOS dependencies."""
 import copy
 import json
+import struct
+import subprocess
+import sys
 import tempfile
 import unittest
+import zipfile
 from html.parser import HTMLParser
 from pathlib import Path
 
@@ -73,11 +77,11 @@ class MacDependencies(unittest.TestCase):
     def test_dylib_identity_is_not_a_dependency(self):
         self.check('@rpath/lib sample.dylib','cmd LC_ID_DYLIB\n name @rpath/lib sample.dylib (offset 24)',self.library)
 
-    def test_worker_executable_paths_resolve_from_worker(self):
-        worker=self.app/'Contents/Resources/CSharp/arm64/Luaryx.Worker'
+    def test_secondary_executable_paths_resolve_from_itself(self):
+        worker=self.app/'Contents/Helpers/helper'
         worker.parent.mkdir(parents=True);worker.touch()
-        library=worker.parent/'libhostfxr.dylib';library.touch()
-        libraries='worker:\n @executable_path/libhostfxr.dylib (compatibility version 1.0.0)'
+        library=worker.parent/'libhelper.dylib';library.touch()
+        libraries='worker:\n @executable_path/libhelper.dylib (compatibility version 1.0.0)'
         validate_dependencies(worker,self.app,libraries,'',executable_path=worker)
         with self.assertRaises(ValueError):validate_dependencies(worker,self.app,libraries,'')
 
@@ -90,6 +94,33 @@ class MacDependencies(unittest.TestCase):
         self.assertEqual(read_version('#define LUNORYX_VERSION "1.3.1"\n'),'1.3.1')
         for text in ('','#define OTHER "1.3.1"','#define LUNORYX_VERSION "bad"'):
             with self.assertRaises(ValueError):read_version(text)
+
+
+class WindowsPackagingTests(unittest.TestCase):
+    def test_native_package_does_not_copy_legacy_runtime(self):
+        repository=Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder)
+            artifact=root/'input with spaces';artifact.mkdir()
+            binary=bytearray(256)
+            binary[:2]=b'MZ'
+            struct.pack_into('<I',binary,0x3c,64)
+            binary[64:68]=b'PE\0\0'
+            struct.pack_into('<H',binary,68,0x8664)
+            struct.pack_into('<H',binary,64+24+68,2)
+            (artifact/'engine.exe').write_bytes(binary)
+            for name in ('examples','docs','assets','licenses','Runtime'):
+                (artifact/name).mkdir()
+                (artifact/name/'fixture.txt').write_text(name)
+            output=root/'output'
+            subprocess.run([sys.executable,'tools/package_release.py',
+                            '--artifact-dir',str(artifact),'--output-dir',str(output)],
+                           cwd=repository,check=True,capture_output=True)
+            with zipfile.ZipFile(output/'Amiryx-windows-x64.zip') as archive:
+                self.assertEqual(archive.read('Amiryx/Amiryx.exe'),binary)
+                self.assertFalse(any(name.startswith('Amiryx/Runtime/') for name in archive.namelist()))
+                inventory=json.loads(archive.read('Amiryx/SBOM.cdx.json'))
+                self.assertFalse(any(c.get('purl','').startswith('pkg:nuget/') for c in inventory['components']))
 
 
 if __name__=='__main__':unittest.main()

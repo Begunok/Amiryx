@@ -32,7 +32,7 @@ def artifact_status(platform,path,source_sha):
     if not value['publisher_verified']:
         if status!=('unsigned' if platform=='windows' else 'ad_hoc'):raise ValueError('Unverified publisher metadata must not claim a signature')
     elif platform=='windows':
-        expected={'engine.exe','Runtime/Luaryx.Worker.exe','Runtime/Luaryx.Worker.dll'}
+        expected={'engine.exe'}
         files=value.get('files',[])
         if status!='authenticode' or {f.get('name') for f in files}!=expected or not all(f.get('status')=='valid' and f.get('timestamped') is True for f in files):
             raise ValueError('Incomplete Authenticode verification metadata')

@@ -8,7 +8,7 @@ Sources: [machine-readable register](../validation/major-update-register.json), 
 
 0. Inventory, source checks, baseline tests and current EN/RU help — this stage.
 1. F0: security/crashes/resources → correctness: package trust, budget stress, signing-CI preparation and preserved boundaries.
-2. P1: scene/format/API contracts and migrations first; then skeleton/physics, material/render/modeling, saves/input. Each vertical slice includes runtime, editor, persistence, Lua/C# and tests; an isolated math function is not a completed feature.
+2. P1: scene/format/API contracts and migrations first; then skeleton/physics, material/render/modeling, saves/input. Each vertical slice includes runtime, editor, persistence, Lua and tests; an isolated math function is not a completed feature.
 3. P2: audio/GUI/script/asset/UX and experimental stabilization over working P1.
 4. Do not start P3 before agreed P1/P2 completion. Publish a major release only after the agreed scope and full gate.
 
@@ -61,15 +61,9 @@ Test: Absent/partial secret branches; Get-AuthenticodeSignature/signtool and cod
 
 Preparation: [optional signing CI](RELEASE-SIGNING.md); policy tests passed locally. Real certificate-backed signing/notarization is not verified.
 
-### LIMIT-04 — C# runs with user OS permissions
+### LIMIT-04 — Legacy script migration
 
-Status: Explicit retained contract.
-
-Source: [csharp_bridge.h](../../src/scripting/csharp_bridge.h), [project_workspace.h](../../src/editor/project_workspace.h), [Program.cs](../../extensions/csharp/Program.cs).
-
-Plan: Preserve session trust and deadlines; do not describe the worker as an OS sandbox. New engine APIs remain offline; arbitrary trusted C# retains OS access, including possible network access.
-
-Test: No execution before trust; project/load trust lifecycle; timeout/crash/kill/reap/restart; never expose package secrets to scripts.
+Contract: no managed runtime is provided in 1.4.0. Projects declaring legacy C# are rejected without executing scripts or overwriting the original. Port the scripts to Lua in a separate project copy.
 
 ### LIMIT-05 — Dependency inventory is not a full advisory audit
 
@@ -77,7 +71,7 @@ Status: Partial.
 
 Source: [dependency-runtime.json](../../docs/validation/dependency-runtime.json), [NOTICE](../../NOTICE), [packages.lock.json](../../extensions/csharp/packages.lock.json), [generate_sbom.py](../../tools/generate_sbom.py).
 
-Plan: Preserve pinned/locked dependencies and GPL/NOTICE. The 2026-11-10 .NET snapshot is not a fresh advisory audit. Obtain approval for new vendored dependencies; do not download new packages in this stage.
+Plan: Preserve pinned/locked dependencies and GPL/NOTICE. Obtain approval for new vendored dependencies; do not download new packages in this stage.
 
 Test: SBOM/hashes/licenses/lockfile; cached offline build; handle any concrete validated advisory separately.
 
@@ -189,7 +183,7 @@ Status: Required guardrail.
 
 Source: [v131_regressions.h](../../tests/v131_regressions.h), [core_tests.cpp](../../tests/core_tests.cpp), [viewport_postprocess_tests.cpp](../../tests/viewport_postprocess_tests.cpp), [render_parity_tests.cpp](../../tests/render_parity_tests.cpp), [test_release_safety.py](../../tools/test_release_safety.py), [release.yml](../../.github/workflows/release.yml).
 
-Plan: Keep all nine 1.3.1 regression groups. Publish only exact-SHA native CI + sanitizers + graphics + packaged C# gameplay + fresh UI video; four assets, internal SBOM/checksums, immutable tags.
+Plan: Keep all nine 1.3.1 regression groups. Publish only exact-SHA native CI + sanitizers + graphics + packaged Lua gameplay + fresh UI video; four assets, internal SBOM/checksums, immutable tags.
 
 Test: Full gate; reject wrong SHA/failed job/stale video/extra asset; absent credentials must not yield verified-signing claims.
 
@@ -306,7 +300,7 @@ Status: Partial.
 
 Source: [game_bindings.h](../../src/scripting/game_bindings.h), [gameplay_runtime.h](../../src/runtime/gameplay_runtime.h).
 
-Plan: trigger_contains exists; add shared stable-ID/normal/distance queries and Lua/C# filtering.
+Plan: trigger_contains exists; add shared stable-ID/normal/distance queries and Lua filtering.
 
 Test: Closest/all hits, inside/zero rays, normalization, mask symmetry, deleted entities, API parity.
 
@@ -448,7 +442,7 @@ Source: [game_project.h](../../src/runtime/game_project.h), [secure_asset_io.h](
 
 Plan: Dedicated per-game local save root and bounded versioned slots; atomic writes, migrations and recovery; editor recovery is not game saves.
 
-Test: Traversal/NUL/symlink/reparse, interrupted writes, old/new versions, malformed state, relocated game; Lua/C# parity.
+Test: Traversal/NUL/symlink/reparse, interrupted writes, old/new versions, malformed state, relocated game; Lua integration.
 
 ### P1-INPUT-01 — Input rebinding
 
@@ -535,7 +529,7 @@ Plan: Local string-ID/fallback tables, theme resources and focus navigation; EN/
 
 Test: Missing keys, UTF-8/font coverage, disabled/hidden focus, no remote font/service lookup.
 
-### P2-SCRIPT-01 — Lua/C# hot reload
+### P2-SCRIPT-01 — Lua hot reload
 
 Status: Partial.
 
@@ -553,7 +547,7 @@ Source: [luaryx_runtime.h](../../src/scripting/luaryx_runtime.h), [game_bindings
 
 Plan: Expose new input/physics/save services through stable IDs; timers/tweens use simulation time and clear on Stop/load.
 
-Test: Pause/step/restart, canceled callbacks, caps/recursion, destroyed entities, Lua/C# parity/sandbox enforcement.
+Test: Pause/step/restart, canceled callbacks, caps/recursion, destroyed entities, Lua confinement enforcement.
 
 ### P2-SCRIPT-03 — Completion, templates and script profiler
 
@@ -725,4 +719,4 @@ Original statuses belong to released 1.3.0/1.3.1 and are not future-update resul
 
 Native 1.3.1 baseline CI: https://github.com/kittkanev/Lunoryx/actions/runs/43246269279. Parser endurance: https://github.com/kittkanev/Lunoryx/actions/runs/43703840148. This is historical evidence for the exact baseline SHA; Windows/macOS have not been rerun inside this Linux workspace.
 
-Release gate: native CI per claimed platform, ASan/UBSan/leaks, graphics lifecycle, relocated packaged C# gameplay and fresh actual UI video. Exactly four uploaded assets: Windows ZIP, universal macOS ZIP, Verification.mp4, Audit-report.html; SBOM/checksums/licenses inside archives. No certificates supplied: no Authenticode/Developer ID/notarization claims. Report new security defects privately to the owner; do not publish issues/exploits.
+Release gate: native CI per claimed platform, ASan/UBSan/leaks, graphics lifecycle, relocated packaged Lua gameplay and fresh actual UI video. Exactly four uploaded assets: Windows ZIP, universal macOS ZIP, Verification.mp4, Audit-report.html; SBOM/checksums/licenses inside archives. No certificates supplied: no Authenticode/Developer ID/notarization claims. Report new security defects privately to the owner; do not publish issues/exploits.

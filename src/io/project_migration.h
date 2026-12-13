@@ -20,6 +20,7 @@ inline void EnsureBackup(const std::string& path){
   auto original=ReadAssetFile(path,32*1024*1024);CheckJsonBudget(original.begin(),original.end());
   auto old=nlohmann::json::parse(original);int schema=ReadInteger(old.at("schema"),1,CurrentSchema);
   if(old.contains("format_version")&&ReadInteger(old.at("format_version"),1,CurrentSchema)!=schema)throw std::runtime_error("Project schema and format version disagree");
+  CheckProjectScriptProfile(old);
   if(schema==CurrentSchema)return;
   auto rawPath=SiblingAssetPath(path,".pre-1.4.bak");
   auto recoveryPath=SiblingAssetPath(path,".pre-1.4.recovery.lunoryx");

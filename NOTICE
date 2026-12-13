@@ -12,8 +12,5 @@ Manifold and ImGuiColorTextEdit: permissive licenses as recorded there.
 SDL2: zlib license. DejaVu fonts: Bitstream/DejaVu terms.
 Rust components and Windows runtime libraries: docs/licenses/Rust-* and
 GCC-Runtime-Exception.txt, winpthreads.txt.
-.NET and Roslyn: Microsoft MIT licenses and bundled ThirdPartyNotices files
-in the self-contained Runtime/CSharp directory. NuGet package versions and
-integrity hashes are recorded in extensions/csharp/packages.lock.json.
 Apple and Microsoft platform marks identify operating systems and do not
 imply endorsement. Their artwork is excluded from the engine GPL grant.

@@ -21,7 +21,7 @@ Secrets macOS:
 - `LUNORYX_MACOS_SIGN_IDENTITY`: точная identity `Developer ID Application: ...`.
 - `LUNORYX_NOTARY_KEY_BASE64`, `LUNORYX_NOTARY_KEY_ID`, `LUNORYX_NOTARY_ISSUER_ID`: Apple notary API credentials.
 
-Mac job создаёт временный keychain, подписывает вложенный Mach-O-код и bundle, отправляет запрос нотарификации только из CI, требует `Accepted`, закрепляет/проверяет ticket и выполняет Gatekeeper assessment. JIT/native-library entitlements получает только доверенный C#-worker, сохраняя его прежний full-OS-trust контракт; редактор их не получает. После job keychain/credentials удаляются. Положительные заявления об издателе требуют настоящего нативного запуска с сертификатами.
+Mac job создаёт временный keychain, подписывает вложенный Mach-O-код и bundle, отправляет запрос нотарификации только из CI, требует `Accepted`, закрепляет/проверяет ticket и выполняет Gatekeeper assessment. Приложение не получает разрешений JIT и отключения проверки библиотек. После job keychain/credentials удаляются. Положительные заявления об издателе требуют настоящего нативного запуска с сертификатами.
 
 Без credentials статус — `unsigned` в Windows и `ad_hoc` в macOS, `publisher_verified=false`. Неполный набор — ошибка; одна готовность конфигурации означает лишь `configured_unverified`. `BUILD-SIGNING.json` хранит фактический результат, `SIGNING-PROVENANCE.json` связывает его с исходниками/run, SBOM/checksums пересчитываются после подписи/stapling. Отчёт отвергает неподтверждённые/неполные положительные metadata.
 

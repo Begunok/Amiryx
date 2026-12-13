@@ -31,7 +31,7 @@ static bool CreateProjectFolder(const std::string& name,const std::string& folde
       throw std::runtime_error("Sky Steps requires an empty project folder");
     if(g_PhysicsRunning)StopSimulation();
     if(skySteps)StopAnimationPreview();
-    StopManagedScripts();UnloadAllStudioSounds();ClearStudioTextures();g_Objects.clear();g_Sounds.clear();g_Game=StudioGameSettings();for(auto& doc:g_Studio.Scripts)doc=ScriptDocument();auto& main=g_Studio.Scripts[0];main.Allocated=main.Open=true;std::snprintf(main.Name,sizeof(main.Name),"Main.amiryx");std::snprintf(main.Code,sizeof(main.Code),"-- Amiryx Scripting project entry\nfunction on_update(dt)\nend\n");
+    UnloadAllStudioSounds();ClearStudioTextures();g_Objects.clear();g_Sounds.clear();g_Game=StudioGameSettings();for(auto& doc:g_Studio.Scripts)doc=ScriptDocument();auto& main=g_Studio.Scripts[0];main.Allocated=main.Open=true;std::snprintf(main.Name,sizeof(main.Name),"Main.amiryx");std::snprintf(main.Code,sizeof(main.Code),"-- Amiryx Scripting project entry\nfunction on_update(dt)\nend\n");
     // Format source strings contain real newlines on disk.
     std::string source=main.Code;for(size_t at=0;(at=source.find("\\n",at))!=std::string::npos;)source.replace(at,2,"\n");std::snprintf(main.Code,sizeof(main.Code),"%s",source.c_str());
     if(skySteps){
@@ -40,15 +40,13 @@ static bool CreateProjectFolder(const std::string& name,const std::string& folde
       g_ShowUV=false;
       std::snprintf(g_ProjectPath,sizeof(g_ProjectPath),"%s",manifest.c_str());
     }
-    g_ProjectDirectory=root;ScriptAssetRoot()=root;g_ProjectName=name;g_OpenedProject=manifest;g_CSharpTrusted=true;g_ShowProjectPicker=false;g_Studio.ActiveScript=0;g_Studio.RequestDocument=-2;g_ObjectHistory.Clear();InitLuaState();if(!SaveStudioProject(manifest))throw std::runtime_error("Cannot save new project");g_ObjectHistory.Capture(g_Objects);RememberProject();return true;
+    g_ProjectDirectory=root;ScriptAssetRoot()=root;g_ProjectName=name;g_OpenedProject=manifest;g_ShowProjectPicker=false;g_Studio.ActiveScript=0;g_Studio.RequestDocument=-2;g_ObjectHistory.Clear();InitLuaState();if(!SaveStudioProject(manifest))throw std::runtime_error("Cannot save new project");g_ObjectHistory.Capture(g_Objects);RememberProject();return true;
   }catch(const std::exception& error){AppendConsole(std::string("Create project: ")+error.what()+"\n");return false;}
 }
 static bool OpenProjectFolder(const std::string& folder){try{auto root=CanonicalAssetPath(folder);auto manifest=ConfinedAssetPath("project.lunoryx",root);if(!LoadStudioProject(manifest))return false;g_ProjectDirectory=root;if(g_ProjectName.empty())g_ProjectName=ProjectFS::path(ProjectNativePath(root)).filename().u8string();g_ShowProjectPicker=false;RememberProject();return true;}catch(const std::exception& error){AppendConsole(std::string("Open project: ")+error.what()+"\n");return false;}}
 static std::string ChooseProjectDirectory(){return ChooseNativePath(false,true);}
 static void RenderProjectLauncher(){
   if(g_PlayerMode)return;
-  if(g_RequestCSharpTrust){ImGui::OpenPopup("Trust C# code?");g_RequestCSharpTrust=false;}
-  if(ImGui::BeginPopupModal("Trust C# code?",nullptr,ImGuiWindowFlags_AlwaysAutoResize)){ImGui::TextWrapped("C# can access files, network and processes with your OS permissions.\nRun only projects and C# sources you trust. Trust lasts for this session.");if(ImGui::Button("Trust and run")){g_CSharpTrusted=true;if(g_PhysicsRunning){StopSimulation();StartSimulation();}else StartManagedScripts();ImGui::CloseCurrentPopup();}ImGui::SameLine();if(ImGui::Button("Cancel")){if(g_PhysicsRunning)StopSimulation();ImGui::CloseCurrentPopup();}ImGui::EndPopup();}
   if(!g_ShowProjectPicker)return;
   auto viewport=ImGui::GetMainViewport();ImGui::SetNextWindowPos(viewport->WorkPos);ImGui::SetNextWindowSize(viewport->WorkSize);ImGui::Begin("Projects",nullptr,ImGuiWindowFlags_NoDecoration|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoResize|ImGuiWindowFlags_NoDocking);
   ImGui::SetCursorPos(ImVec2(std::max(24.f,(viewport->WorkSize.x-760)*.5f),std::max(24.f,(viewport->WorkSize.y-510)*.5f)));ImGui::BeginChild("Project home",ImVec2(760,510),ImGuiChildFlags_Borders);if(g_LogoTexture){ImGui::Image(ImTextureID(g_LogoTexture),ImVec2(56,56));ImGui::SameLine();}ImGui::TextUnformatted(LUNORYX_NAME " Studio\nProjects / Проекты");ImGui::SeparatorText("Create a project / Создать проект");
@@ -76,36 +74,5 @@ static void RenderProjectLauncher(){
     }
   }
   if(!matched && query[0])ImGui::TextDisabled("No matches / Ничего не найдено");
-  ImGui::Separator();ImGui::TextWrapped("A project folder stores its scene, scripts, assets and recovery snapshots together.\nAmiryx Scripting (Lua) and C# share scene entities, properties and messages.");ImGui::TextWrapped("%s",g_ConsoleOutput.substr(g_ConsoleOutput.size()>900?g_ConsoleOutput.size()-900:0).c_str());if(ImGui::Button("Exit"))g_ExitRequested=true;ImGui::EndChild();ImGui::End();
-}
-#include "src/io/sha256.h"
-static void PackManagedRuntime(std::map<std::string,std::vector<unsigned char>>& assets,nlohmann::json& project,size_t& bytes){
-  auto root=PathDirectory(ManagedWorkerPath());
-#ifdef __APPLE__
-  auto name=ProjectFS::path(root).filename().u8string();if(name=="arm64"||name=="x64")root=PathDirectory(root);
-#endif
-  if(!AssetExists(ManagedWorkerPath()))throw std::runtime_error("The installed C# runtime is missing");
-  for(const auto& entry:ProjectFS::recursive_directory_iterator(ProjectNativePath(root))){if(entry.is_symlink())throw std::runtime_error("C# runtime must contain regular installed files");if(!entry.is_regular_file())continue;auto relative=entry.path().lexically_relative(ProjectNativePath(root)).generic_u8string();auto name="runtime/"+relative;GamePackage::CheckResourceName(name);PackageAuth::RejectKeyPath(entry.path().u8string());auto data=ReadAssetFile(entry.path().u8string(),128*1024*1024);if(data.size()>GamePackage::MaxPayload-bytes||assets.size()>=4095)throw std::runtime_error("C# runtime exceeds game resource budget");bytes+=data.size();assets.emplace(name,std::move(data));}
-  project["game"]["managed_runtime"]=true;
-}
-static void PrepareManagedRuntime(){
-  Sha256 digest;size_t files=0;for(const auto& asset:VirtualAssets())if(asset.first.compare(0,sizeof("/__lunoryx_bundle__/runtime/")-1,"/__lunoryx_bundle__/runtime/")==0){digest.Add(asset.first.c_str(),asset.first.size()+1);digest.Add(asset.second.data(),asset.second.size());++files;}
-  if(!files)throw std::runtime_error("Game has C# scripts but no packaged .NET runtime");
-  char* preference=SDL_GetPrefPath("Lunoryx","ManagedRuntime");if(!preference)throw std::runtime_error("Cannot create private C# runtime cache");std::string base=preference;SDL_free(preference);CreateAssetDirectories(base,digest.Finish());auto root=NormalizePath(base+"/"+digest.Finish());
-  for(const auto& asset:VirtualAssets())if(asset.first.compare(0,sizeof("/__lunoryx_bundle__/runtime/")-1,"/__lunoryx_bundle__/runtime/")==0){auto relative=asset.first.substr(sizeof("/__lunoryx_bundle__/runtime/")-1);auto parent=PathDirectory(relative);if(parent!=".")CreateAssetDirectories(root,parent);auto destination=ConfinedAssetPath(relative,root);bool same=false;if(AssetExists(destination))try{same=ReadAssetFile(destination,128*1024*1024)==asset.second;}catch(const std::exception&){}if(!same)WriteAssetFileAtomic(destination,asset.second.data(),asset.second.size());
-#ifndef _WIN32
-    if(relative=="Luaryx.Worker"||(relative.size()>14&&relative.substr(relative.size()-14)=="/Luaryx.Worker")){AssetParentAnchor pinned(destination);int fd=openat(pinned.Descriptor,pinned.Name.c_str(),O_RDONLY|O_NOFOLLOW|O_CLOEXEC);if(fd<0)throw std::runtime_error("Cannot open extracted C# worker");int result=fchmod(fd,0700);close(fd);if(result)throw std::runtime_error("Cannot mark C# runtime executable");}
-#endif
-  }
-#ifdef _WIN32
-  g_ManagedRuntimeOverride=root+"/Luaryx.Worker.exe";
-#else
-#if defined(__APPLE__) && (defined(__aarch64__) || defined(__arm64__))
-  g_ManagedRuntimeOverride=root+"/arm64/Luaryx.Worker";
-#elif defined(__APPLE__)
-  g_ManagedRuntimeOverride=root+"/x64/Luaryx.Worker";
-#else
-  g_ManagedRuntimeOverride=root+"/Luaryx.Worker";
-#endif
-#endif
+  ImGui::Separator();ImGui::TextWrapped("A project folder stores its scene, scripts, assets and recovery snapshots together.\nUse Amiryx Scripting (Lua 5.4) for scripts and project modules.");ImGui::TextWrapped("%s",g_ConsoleOutput.substr(g_ConsoleOutput.size()>900?g_ConsoleOutput.size()-900:0).c_str());if(ImGui::Button("Exit"))g_ExitRequested=true;ImGui::EndChild();ImGui::End();
 }

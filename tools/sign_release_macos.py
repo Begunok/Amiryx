@@ -4,7 +4,6 @@ import base64
 import json
 import os
 from pathlib import Path
-import plistlib
 import re
 import secrets
 import subprocess
@@ -47,11 +46,9 @@ def sign(app,report):
                 identity=os.environ['LUNORYX_MACOS_SIGN_IDENTITY']
                 matches=[match[1] for match in re.finditer(r'\b([A-Fa-f0-9]{40}) "([^"]+)"',identities) if match[2]==identity]
                 if len(matches)!=1:raise RuntimeError('Expected exactly one matching Developer ID identity')
-                signer=matches[0];entitlements=root/'worker-entitlements.plist'
-                with entitlements.open('wb') as file:plistlib.dump({'com.apple.security.cs.allow-jit':True,'com.apple.security.cs.allow-unsigned-executable-memory':True,'com.apple.security.cs.disable-library-validation':True},file)
+                signer=matches[0]
                 for native in sorted((file for file in app.rglob('*') if file.is_file() and is_macho(file)),key=lambda file:len(file.parts),reverse=True):
                     command=['codesign','--force','--options','runtime','--timestamp','--sign',signer,'--keychain',str(chain)]
-                    if native.name=='Luaryx.Worker':command+=['--entitlements',str(entitlements)]
                     run(command+[str(native)])
                 run(['codesign','--force','--options','runtime','--timestamp','--sign',signer,'--keychain',str(chain),str(app)])
                 run(['codesign','--verify','--deep','--strict',str(app)])

@@ -101,41 +101,16 @@ static void CheckV13Regressions() {
     assert(root["objects"].back()["position"][0]==0&&root["scripts"][1]["code"]=="return {answer=44}");
     StopSimulation();
 
-    // Reload compacts allocated scripts: slots 2 and 3 now hold the two
-    // Lua modules. Never reuse their Module flags for a C# entry point.
+    // The F5 path and legacy Lua aliases must still resolve stable handles.
     auto& normal=StudioScripts()[4];
-    auto& helper=StudioScripts()[5];
-    assert(!normal.Allocated && !helper.Allocated);
-    const char* configured=TestEnvironment("LUNORYX_CSHARP_WORKER");
-    if(configured||AssetExists(ManagedWorkerPath())){
-        normal.Allocated=true;normal.Module=false;normal.Language=1;
-        std::strcpy(normal.Name,"Mover.cs");std::strcpy(normal.Code,R"CS(
-using Luaryx;using System.Text.Json.Nodes;
-public sealed class Mover:Script {
-    Entity cube=null!;
-    public override void OnStart(){cube=Scene.Find("Shared")!;cube.SetProperty("score",Helper.Value);Scene.Emit("managed",7);}
-    public override void OnStop(){cube.SetProperty("stopped",true);}
-    public override void OnUpdate(float dt){cube.Position=cube.Position+new Vector3(dt,0,0);}
-    public override void OnMessage(string name,JsonNode? value){if(name=="lua")cube.SetProperty("reply",value);}
-})CS");
-        helper.Allocated=true;helper.Module=true;helper.Language=1;
-        std::strcpy(helper.Name,"Helper.cs");std::strcpy(helper.Code,"public static class Helper { public const int Value=17; }");
-        InitLuaState();CheckLua("function on_message(name,value) if name=='managed' then luaryx.find('Shared'):property('received',tonumber(value)) end end");
-        g_CSharpTrusted=true;StartManagedScripts();if(!g_ManagedWorker.Running())std::cerr<<"C# start failure: "<<g_LastLuaError<<"\n"<<g_ConsoleOutput.substr(g_ConsoleOutput.size()>4096?g_ConsoleOutput.size()-4096:0);assert(g_ManagedWorker.Running());
-        assert(g_Objects.back().Properties.at("score").NumberValue==17);
-        assert(g_Objects.back().Properties.at("received").NumberValue==7);
-        CheckLua("remove_object(0);luaryx.emit('lua','23')");
-        UpdateManagedScripts(.25f);assert(g_ManagedWorker.Running());
-        assert(g_Objects[0].Id==shared&&g_Objects[0].Position[0]==.25f);
-        assert(g_Objects[0].Properties.at("reply").NumberValue==23);
-        StopManagedScripts();assert(g_Objects[0].Properties.at("stopped").BoolValue);std::strcpy(normal.Code,"public class Broken { INVALID }");
-        StartManagedScripts();assert(!g_ManagedWorker.Running()&&!g_CSharpDiagnostics.empty());
-        std::strcpy(normal.Code,"using Luaryx;public class Hang:Script{public override void OnUpdate(float dt){while(true){}}}");
-        StartManagedScripts();assert(g_ManagedWorker.Running());auto start=std::chrono::steady_clock::now();
-        UpdateManagedScripts(.1f);assert(!g_ManagedWorker.Running());
-        assert(std::chrono::steady_clock::now()-start<std::chrono::seconds(3));
-        std::cout<<"PASS: real C# compilation/modules, Lua messages, stable IDs, diagnostics and deadline cancellation\n";
-    }else std::cout<<"SKIP: C# worker not installed; release CI must provide LUNORYX_CSHARP_WORKER\n";
+    assert(!normal.Allocated);
+    normal.Allocated=true;
+    std::strcpy(normal.Name,"Mover.amiryx");
+    std::strcpy(normal.Code,"local actor=amiryx.find('Shared'); remove_object(0); actor:position(.25,0,0)");
+    RunStudioScript(4);
+    assert(g_Objects.size()==1 && g_Objects[0].Id==shared && g_Objects[0].Position[0]==.25f);
+    CheckLua("assert(amiryx==luaryx and amiryx.emit==nil and luaryx_emit==nil)");
+    std::cout<<"PASS: Amiryx Scripting F5, Lua aliases, stable IDs and module loading\n";
     ShutdownLuaState();g_ProjectDirectory.clear();ScriptAssetRoot().clear();g_ProjectName.clear();g_OpenedProject.clear();
     // Drop pinned handles before cleanup on Windows.
     {std::lock_guard<std::recursive_mutex> lock(AssetPolicyMutex());ConfinedAssetPolicies().clear();AssetRootAnchors().clear();}

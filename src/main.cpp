@@ -954,7 +954,7 @@ static bool ExportGLBLocal(const std::vector<GameObject>& objects,const std::str
 #include "src/editor/editor_ui.h"
 #include "src/scripting/model_worker.h"
 #include "src/scripting/export_worker.h"
-#include "src/scripting/csharp_bridge.h"
+#include "src/scripting/luaryx_runtime.h"
 #include "src/platform/native_dialog.h"
 #include "src/editor/project_workspace.h"
 #include "src/platform/mac_game_bundle.h"
@@ -1085,7 +1085,6 @@ int main(int argc, char* argv[]) {
       SDL_SetWindowSize(window,g_Game.Width,g_Game.Height);SDL_SetWindowResizable(window,g_Game.Resizable?SDL_TRUE:SDL_FALSE);SDL_GL_SetSwapInterval(g_Game.VSync?1:0);
       if(g_Game.WindowMode==1&&SDL_SetWindowFullscreen(window,SDL_WINDOW_FULLSCREEN_DESKTOP)!=0)AppendConsole(std::string("Fullscreen unavailable: ")+SDL_GetError()+"\n");
       try{auto bytes=(g_Game.IconData.empty()?ReadGameIcon(g_Game.IconPath):ValidateGameIcon(g_Game.IconData));if(!bytes.empty()){int w=0,h=0,c=0;auto* pixels=stbi_load_from_memory(bytes.data(),int(bytes.size()),&w,&h,&c,4);if(pixels){auto* icon=SDL_CreateRGBSurfaceWithFormatFrom(pixels,w,h,32,w*4,SDL_PIXELFORMAT_RGBA32);if(icon){SDL_SetWindowIcon(window,icon);SDL_FreeSurface(icon);}stbi_image_free(pixels);}}}catch(const std::exception& e){AppendConsole(std::string("Game icon: ")+e.what()+"\n");}
-      if(HasManagedScripts()){try{PrepareManagedRuntime();g_CSharpTrusted=true;}catch(const std::exception& error){SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR,"C# runtime",error.what(),window);return 1;}}
       SDL_ShowWindow(window);StartSimulation();}
     else if(TestEnvironment("TEST_TIMEOUT"))ExecuteLuaScript(g_ScriptBuffer);
     else g_Objects.clear();
@@ -1235,7 +1234,7 @@ int main(int argc, char* argv[]) {
                 }
             }
             AdvancePhysics(g_Objects,g_Physics,runtimeDt);
-            UpdateGameplay();if(g_TriggerBudgetExceeded){g_SimulationRunning=false;g_DebugPaused=true;g_LastLuaError="Trigger/actor pair budget exceeded; simulation paused before dropping events";AppendConsole(g_LastLuaError+"\n");}UpdateManagedScripts(runtimeDt);DispatchGameEvents(runtimeStepping);
+            UpdateGameplay();if(g_TriggerBudgetExceeded){g_SimulationRunning=false;g_DebugPaused=true;g_LastLuaError="Trigger/actor pair budget exceeded; simulation paused before dropping events";AppendConsole(g_LastLuaError+"\n");}DispatchGameEvents(runtimeStepping);
         }
 
         UpdateStudioFont(window);
@@ -1472,7 +1471,6 @@ int main(int argc, char* argv[]) {
     // Cleanup
     FinishBackgroundAssetJobs();
     if(!g_PlayerMode)PersistStudioPreferences();
-    StopManagedScripts();
     ShutdownLuaState();
     studio_audio_shutdown();
     ClearStudioTextures();
