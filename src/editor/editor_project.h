@@ -11,6 +11,8 @@
 static void StopAnimationPreview();
 static char g_ProjectPath[512]="project.lunoryx";
 static std::string g_OpenedProject;
+// A new example is not a replacement for the document that was open.
+static bool g_UnfiledExample=false;
 static uint64_t g_SavedDocumentHash=0;
 static uint64_t CompleteDocumentHash();
 static bool ProjectDirty(){return CompleteDocumentHash()!=g_SavedDocumentHash;}
@@ -213,6 +215,8 @@ static bool SaveStudioProject(const std::string& path){
         CheckAssetWriteTarget(path);
         if(ProjectMigration::IsBackupPath(path))throw std::runtime_error("Migration backups are read-only; use Save Project As with another filename");
         StopAnimationPreview();
+        if(g_UnfiledExample && AssetExists(path))
+            throw std::runtime_error("Choose a new file for the example; that path is already in use");
         ProjectMigration::EnsureBackup(path);
         // Every save entry point (including Save As / MCP) must synchronize
         // the authoritative scripts when writing the current folder manifest.
@@ -223,21 +227,29 @@ static bool SaveStudioProject(const std::string& path){
         auto root=StudioProjectJson(path);
         const std::string document=root.dump();
         if(document.size()>32*1024*1024)throw std::runtime_error("Project exceeds 32 MiB limit");
-        WriteAssetFileAtomic(path,document.data(),document.size());
+        if(g_UnfiledExample)WriteNewAssetFileAtomic(path,document.data(),document.size());
+        else WriteAssetFileAtomic(path,document.data(),document.size());
+        g_UnfiledExample=false;
         g_OpenedProject=AbsoluteAssetPath(path);g_SavedDocumentHash=CompleteDocumentHash();
         AppendConsole("Saved project: "+path+"\n");return true;
     } catch(const std::exception& error) {
         AppendConsole(std::string("Project save failed: ")+error.what()+"\n");return false;
     }
 }
-static std::string ProjectRecoveryPath(){return SiblingAssetPath(g_OpenedProject.empty()?AbsoluteAssetPath(g_ProjectPath):g_OpenedProject,".autosave.lunoryx");}
+static std::string ProjectRecoveryPath(){
+    // Neither the old project nor an unconfirmed Save As text field owns this snapshot.
+    if(g_UnfiledExample)return SiblingAssetPath(g_PreferencesPath.empty()?"amiryx":g_PreferencesPath,
+                                               ".gem-trail.autosave.lunoryx");
+    return SiblingAssetPath(g_OpenedProject.empty()?AbsoluteAssetPath(g_ProjectPath):g_OpenedProject,".autosave.lunoryx");
+}
 static bool SaveRecoverySnapshot(){
     try{
         // Re-read the destination every time. Skip parsing only on an exact
         // byte match with our last successful write (one bounded snapshot).
         static std::string lastPath,lastSnapshot;
         auto recovery=ProjectRecoveryPath();
-        auto text=StudioProjectJson(g_OpenedProject.empty()?std::string(g_ProjectPath):g_OpenedProject).dump();
+        auto text=StudioProjectJson(g_UnfiledExample?recovery:
+                                    g_OpenedProject.empty()?std::string(g_ProjectPath):g_OpenedProject).dump();
         if(text.size()>32*1024*1024)throw std::runtime_error("Recovery exceeds 32 MiB limit");
         if (AssetExists(recovery)) {
           const auto prior=ReadAssetFile(recovery,32*1024*1024);
@@ -327,6 +339,7 @@ static bool LoadStudioProject(const std::string& path) {
         ScriptAssetRoot()=g_ProjectDirectory;
         if(path.compare(0,sizeof("/__lunoryx_bundle__/")-1,"/__lunoryx_bundle__/")==0)ScriptAssetRoot()="/__lunoryx_bundle__";
         if(g_LuaState)InitLuaState();
+        g_UnfiledExample=false;
         g_OpenedProject=AbsoluteAssetPath(path);std::snprintf(g_ProjectPath,sizeof(g_ProjectPath),"%s",path.c_str());g_SavedDocumentHash=CompleteDocumentHash();
         AppendConsole("Loaded project without executing scripts: "+path+"\n");return true;
     } catch(const std::exception& error){AppendConsole(std::string("Project load failed: ")+error.what()+"\n");return false;}
@@ -343,19 +356,38 @@ static bool g_ExitRequested=false,g_OpenSaveAs=false;
 static void PerformProjectAction(){int action=g_PendingProjectAction;g_PendingProjectAction=0;if(action==1)g_ExitRequested=true;else if(action==2){
     if(LoadStudioProject(g_PendingProjectPath) && !g_ProjectDirectory.empty() &&
        NormalizePath(g_OpenedProject)==g_ProjectDirectory+"/project.lunoryx")RememberProject();
-}else if(action==3){g_Objects.clear();g_SelectedObjectIndex=-1;}else if(action==4)CreateSampleGame();else if(action==5)g_ShowProjectPicker=true;}
+}else if(action==3){g_Objects.clear();g_SelectedObjectIndex=-1;}else if(action==4){
+    CreateSampleGame();
+    g_ProjectDirectory.clear();g_ProjectName.clear();ScriptAssetRoot().clear();
+    std::snprintf(g_ProjectPath,sizeof(g_ProjectPath),"Gem Trail.lunoryx");
+    g_UnfiledExample=true;
+}else if(action==5)g_ShowProjectPicker=true;}
 static void RequestProjectAction(int action,const std::string& path=""){if(g_PhysicsRunning)StopSimulation();g_PendingProjectAction=action;g_PendingProjectPath=path;if(!ProjectDirty())PerformProjectAction();}
-static bool SaveCurrentProject(){return SaveStudioProject(g_OpenedProject.empty()?std::string(g_ProjectPath):g_OpenedProject);}
+static bool SaveCurrentProject(){
+    if(g_UnfiledExample){
+        if(!g_PendingProjectAction && !g_PhysicsRunning)g_OpenSaveAs=true;
+        return false;
+    }
+    return SaveStudioProject(g_OpenedProject.empty()?std::string(g_ProjectPath):g_OpenedProject);
+}
+static void ExampleSaveHint(){
+    ImGui::TextUnformatted(UiText("Choose an unused .lunoryx file for Gem Trail.",
+                                  "Укажите новый файл .lunoryx для Gem Trail."));
+}
 static void RenderProjectDialogs(){
     if(g_PendingProjectAction)ImGui::OpenPopup("Unsaved project");
     if(ImGui::BeginPopupModal("Unsaved project",nullptr,ImGuiWindowFlags_AlwaysAutoResize)){
         ImGui::TextUnformatted("Save changes before continuing?");
-        if(ImGui::Button("Save")){if(SaveCurrentProject()){PerformProjectAction();ImGui::CloseCurrentPopup();}}
+        if(g_UnfiledExample){ExampleSaveHint();ImGui::InputText("Path",g_ProjectPath,sizeof(g_ProjectPath));}
+        if(ImGui::Button("Save") && (g_UnfiledExample?SaveStudioProject(g_ProjectPath):SaveCurrentProject())){
+            PerformProjectAction();ImGui::CloseCurrentPopup();
+        }
         ImGui::SameLine();if(ImGui::Button("Discard")){PerformProjectAction();ImGui::CloseCurrentPopup();}
         ImGui::SameLine();if(ImGui::Button("Cancel")){g_PendingProjectAction=0;ImGui::CloseCurrentPopup();}ImGui::EndPopup();
     }
     if(g_OpenSaveAs){ImGui::OpenPopup("Save Project As");g_OpenSaveAs=false;}
     if(ImGui::BeginPopupModal("Save Project As",nullptr,ImGuiWindowFlags_AlwaysAutoResize)){
+        if(g_UnfiledExample)ExampleSaveHint();
         ImGui::InputText("Path",g_ProjectPath,sizeof(g_ProjectPath));
         if(ImGui::Button("Save")&&SaveStudioProject(g_ProjectPath))ImGui::CloseCurrentPopup();
         ImGui::SameLine();if(ImGui::Button("Cancel"))ImGui::CloseCurrentPopup();ImGui::EndPopup();

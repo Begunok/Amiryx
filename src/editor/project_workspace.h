@@ -120,8 +120,9 @@ static bool CreateProjectFolder(const std::string& name,const std::string& folde
       PopulateSkySteps(main);
       g_Modeling.Edit=false;
       g_ShowUV=false;
-      std::snprintf(g_ProjectPath,sizeof(g_ProjectPath),"%s",manifest.c_str());
     }
+    g_UnfiledExample=false;
+    std::snprintf(g_ProjectPath,sizeof(g_ProjectPath),"%s",manifest.c_str());
     g_ProjectDirectory=root;ScriptAssetRoot()=root;g_ProjectName=name;g_OpenedProject=manifest;g_ShowProjectPicker=false;g_Studio.ActiveScript=0;g_Studio.RequestDocument=-2;g_ObjectHistory.Clear();InitLuaState();if(!SaveStudioProject(manifest))throw std::runtime_error("Cannot save new project");g_ObjectHistory.Capture(g_Objects);RememberProject();return true;
   }catch(const std::exception& error){AppendConsole(std::string("Create project: ")+error.what()+"\n");return false;}
 }

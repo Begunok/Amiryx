@@ -1,5 +1,6 @@
 #pragma once
 #include "sky_steps_launch.h"
+#include "template_switch_tests.h"
 static void TestSkySteps([[maybe_unused]] const TestPackageKey& fixture) {
   namespace fs = std::filesystem;
   const auto dir = fs::temp_directory_path() / ("sky-steps-" + std::to_string(std::random_device{}()));
@@ -55,6 +56,7 @@ static void TestSkySteps([[maybe_unused]] const TestPackageKey& fixture) {
   const auto& entry = bundled.at("scripts").at(0);
   assert(!entry.contains("file") && entry.at("code") == g_Studio.Scripts[0].Code);
 #endif
+  CheckGemTrailFromTutorial(dir);
   ShutdownLuaState();
   // Release directory handles before removing the Windows fixture, as in V13.
   {

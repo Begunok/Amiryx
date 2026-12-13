@@ -15,3 +15,17 @@
 3. Ещё раз нажмите **F6** (**Остановить симуляцию**). Выберите **Step 2** и задайте координату X равной 0.25. В `Main.amiryx` измените первое сообщение внутри `hud_text('…')`. Не переименовывайте Player и Finish: скрипт ищет их по имени.
 4. Нажмите **Ctrl+S**, затем **Проекты → Открыть папку**. Проверьте положение платформы и снова запустите симуляцию на вкладке **Сцена**. Должен появиться ваш текст.
 5. Остановите симуляцию, откройте **Собрать игру** и задайте новый путь вне папки проекта. В **External package key file** укажите путь к локальному ключу. Чтобы создать новый ключ, укажите незанятый путь и нажмите **Create new key at this path**. Затем нажмите **Build standalone game**. Для запуска игры нужен тот же внешний ключ. Не помещайте его в проект или архив с игрой.
+
+## Gem Trail · English
+
+1. Save your current project and stop the simulation. In the editor, choose **Studio → Build Game → New third-person example**. This creates a separate scene, not another Sky Steps folder. The checkerboard, pickup sound and `Collect.lua` are included.
+2. Press **Ctrl+S**. In **Save Project As**, enter a new writable file path ending in `.lunoryx` outside other projects, then choose **Save**. An existing file is not replaced on this first save. To reopen the scene, drop the saved file on the editor.
+3. In **Scene**, press **F6**. Use **WASD** and **Space** to collect the three gold gems. Look for **Level complete!**, then press **R** to restart. Press **F6** to stop. Change the opening `hud_text` message in `Collect.lua`, save and play again.
+4. To export, open **Studio → Build Game** and follow step 5 of Sky Steps above. For either game, launch the player with `--package-key-file` followed by the path to the same external key. On macOS, run `Game.app/Contents/MacOS/Game` inside the bundle. Keep the key separate from the game.
+
+## Gem Trail · Русский
+
+1. Сохраните текущий проект и остановите симуляцию. В редакторе откройте **Студия → Собрать игру** и нажмите **New third-person example**. Это отдельная сцена, а не ещё одна папка Sky Steps. Клетчатый пол, звук подбора и скрипт `Collect.lua` уже включены.
+2. Нажмите **Ctrl+S**. В окне **Save Project As** укажите путь к новому файлу с расширением `.lunoryx` вне других проектов и нажмите **Save**. При первом сохранении существующий файл не заменяется. Чтобы снова открыть сцену, перетащите файл в редактор.
+3. На вкладке **Сцена** нажмите **F6**. Двигайтесь с помощью **WASD**, прыгайте **Пробелом** и соберите три золотых кристалла. Дождитесь надписи **Level complete!**, затем нажмите **R**, чтобы начать заново. Остановите симуляцию клавишей **F6**. Измените первое сообщение `hud_text` в `Collect.lua`, сохраните проект и запустите его снова.
+4. Для экспорта откройте **Студия → Собрать игру** и выполните шаг 5 из урока Sky Steps выше. Обе игры запускаются с параметром `--package-key-file` и путём к тому же внешнему ключу. На macOS запускайте файл `Game.app/Contents/MacOS/Game` внутри приложения. Храните ключ отдельно от игры.
