@@ -1,51 +1,51 @@
-<p align="center"><img src="assets/amiryx-logo.png" width="112" alt="Amiryx Studio" /></p>
+<p align="center">
+  <img src="assets/amiryx-logo.png" width="136" alt="Amiryx Studio logo" />
+</p>
+
 <h1 align="center">Amiryx Studio</h1>
+
+<p align="center">
+  <a href="docs/release-notes-v1.4.0.md"><img src="https://img.shields.io/badge/version-1.4.0%20dev-blue" alt="Development version 1.4.0" /></a>
+  <a href="#platforms"><img src="https://img.shields.io/badge/platforms-Windows%20%7C%20Linux%20%7C%20macOS-555" alt="Windows, Linux, macOS" /></a>
+  <a href="https://github.com/kittkanev/Lunoryx/releases"><img src="https://img.shields.io/github/v/release/kittkanev/Lunoryx?label=release" alt="Latest published release" /></a>
+  <a href="https://github.com/kittkanev/Lunoryx/actions/workflows/tests.yml?query=branch%3Amain"><img src="https://github.com/kittkanev/Lunoryx/actions/workflows/tests.yml/badge.svg?branch=main" alt="Main branch build and tests" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--only-blue" alt="GPL-3.0-only" /></a>
+</p>
+
 <p align="center"><a href="README.md">English</a> · <a href="README.ru.md">Русский</a></p>
 
-3D scene creation, modeling, animation, scripting and standalone games in one editor.
+Amiryx Studio is an open-source 3D editor and game engine. Build a scene, model props, animate objects, write Lua, and export a standalone game from the same workspace.
+
+**1.4.0 is in development.** The **Releases** page links to the latest *published* build, which may be an older Lunoryx release. For the Amiryx source in `main`, see [build status](https://github.com/kittkanev/Lunoryx/actions/workflows/tests.yml?query=branch%3Amain), [development notes](docs/release-notes-v1.4.0.md), and the [release checklist](docs/en/MAJOR-UPDATE.md).
+
+<a id="platforms"></a>
+## Platforms
 
 <table align="center">
 <tr>
-<td align="center"><a href="https://github.com/kittkanev/Lunoryx/releases/latest"><img src="assets/platforms/windows.svg" height="94" alt="Windows" /></a><br/><strong>Windows x64</strong><br/><a href="https://github.com/kittkanev/Lunoryx/releases/latest">Releases</a></td>
-<td align="center"><a href="https://github.com/kittkanev/Lunoryx/releases/latest"><img src="assets/platforms/macos.png" height="94" alt="macOS Finder" /></a><br/><strong>macOS 15+</strong><br/><a href="https://github.com/kittkanev/Lunoryx/releases/latest">Build status and downloads</a></td>
-<td align="center"><a href="#build-linux"><img src="assets/platforms/linux.png" height="94" alt="Linux Tux" /></a><br/><strong>Linux</strong><br/><a href="#build-linux">Build from source</a></td>
+<td align="center"><img src="assets/platforms/windows.svg" height="65" alt="Windows" /><br/><strong>Windows x64</strong><br/><a href="https://github.com/kittkanev/Lunoryx/releases/latest">Downloads</a></td>
+<td align="center"><img src="assets/platforms/linux.png" height="65" alt="Linux" /><br/><strong>Linux</strong><br/><a href="#build-linux">Build from source</a></td>
+<td align="center"><img src="assets/platforms/macos.png" height="65" alt="macOS" /><br/><strong>macOS 15+</strong><br/><a href="https://github.com/kittkanev/Lunoryx/releases/latest">Downloads</a></td>
 </tr>
 </table>
 
-1.3.1 fixes audio and GPU cleanup, invalid bounds, signed-zero dirty tracking, large-file offsets, Lua sound strings, and manual/macOS packaging validation. [Fix report](docs/validation/v1.3.1-fixes.md).
+## Get started
 
-1.4.0 development: [draft release notes](docs/release-notes-v1.4.0.md), [offline update register](docs/en/MAJOR-UPDATE.md), [external-key package authentication](docs/en/PACKAGE-AUTH.md). Planned P1/P2 features are tracked individually; this is not a claim that the major update is complete.
+1. Open **Projects** and create a project in a new local folder, or choose **Sky Steps** to start with a playable example.
+2. Open **Tools → Build** to add a mesh. Press **Tab** to edit it; **1 / 2 / 3** selects vertices, edges, or faces.
+3. Edit `Main.amiryx` and press **F5** to run it. **F6** enters or stops Play. **Ctrl+S** saves the edit scene.
+4. Open **Tools → Game / Build** to export a standalone game. Try it from another folder without the source project.
 
-## Projects and scripts
+## What you can build
 
-The project home opens at startup. Choose a name and folder, create a project or reopen a recent one. A folder stores `project.lunoryx`, `scripts/`, `assets/` and recovery snapshots. Save with **Ctrl+S**. Existing version 1/2 project files are supported; the first schema migration keeps a `.pre-1.3.bak` copy.
-
-Use **Explorer → Scripts → Create…** to create a normal script or module in Amiryx Scripting (Lua). Lua modules are loaded with `require("Module1")` from this project's scripts; native/external module loading stays disabled.
-
-Amiryx Scripting is a Lua 5.4 API with stable entity IDs. Existing Lua functions remain supported.
-
-```lua
-local cube = luaryx.create("Cube", "cube")
-cube:property("score", 10)
-
-```
-
-[Full scripting guide](docs/en/SCRIPTING.md)
-
-## Editor
-
-- Object and mesh editing, transforms, sculpting, modifiers, Boolean operations and xatlas UVs.
-- Material and rendered PBR views, HDR, FXAA, sunlight shadows and image textures.
-- Object animation, character movement, AABB physics, triggers, audio and GUI designer.
-- Undo/redo, recovery snapshots, Lua diagnostics and MCP automation.
-- Standalone game packages carry their scene and resources.
-
-Lua has instruction and memory limits. MCP starts with read-only capabilities; `--allow-write` enables mutations and `--allow-lua` additionally enables script execution. Lua execution through MCP requires both switches. See [security guidance](docs/AUDIT-REMEDIATION.md) and [previous audit remediation](docs/AUDIT-REMEDIATION.md).
+- **Meshes and props:** inverse and boundary selection, region inset, snapping, proportional move, loop cut, knife, bevel, and vertex colors. The [modeling guide](docs/validation/amiryx-modeling-roadmap.md) lists the supported geometry and limits for each tool.
+- **Playable scenes:** object animation, character controls, triggers, audio, HUD widgets, and [the Sky Steps tutorial](docs/sky-steps.md).
+- **Scripts and exports:** [Amiryx Scripting](docs/en/SCRIPTING.md) uses Lua 5.4. New scripts use `.amiryx`; existing `.lua` and `.luaryx` names still work. Legacy C# projects require migration without overwriting their sources. GLB exports static assets; the game builder includes scenes, scripts and resources. [Game packaging and keys](docs/en/PACKAGE-AUTH.md).
 
 <a id="build-linux"></a>
 ## Build on Linux
 
-Install a C++17 compiler, Make, CMake, SDL2 and Lua 5.4 development packages, OpenGL headers, Rust (see `rust-toolchain.toml`).
+Install a C++17 compiler, Make, CMake, SDL2 and Lua 5.4 development packages, OpenGL headers, and the Rust toolchain pinned in `rust-toolchain.toml`.
 
 ```sh
 bash tools/prepare_modeling.sh
@@ -53,10 +53,6 @@ make -j2
 ./engine
 ```
 
-Run `make test test-integration test-physics test-rust` for core checks. Native graphics tests need a display or SDL's offscreen OpenGL driver. Further instructions: [English handbook](docs/en/README.md), [Russian handbook](docs/ru/README.md).
+Run `make test test-integration test-physics test-rust` for core checks. Rendering uses OpenGL 2.1 compatibility; see the [English handbook](docs/en/README.md) or [Russian handbook](docs/ru/README.md) for graphics requirements and controls.
 
-## Verification and license
-
-Release evidence records the actual tests, platform builds and remaining limitations. A finite test suite cannot establish that every possible defect or vulnerability is absent. Unsigned builds do not provide OS publisher verification.
-
-Engine code is **GPL-3.0-only**. See [LICENSE](LICENSE), [NOTICE](NOTICE) and [third-party notices](NOTICE). Platform artwork and bundled dependencies retain their own terms.
+[Report an issue](https://github.com/kittkanev/Lunoryx/issues) · [Contributing](CONTRIBUTING.md) · [License](LICENSE) · [Artwork credits](assets/platforms/README.md)

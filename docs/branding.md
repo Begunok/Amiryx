@@ -1,13 +1,9 @@
 # Amiryx Studio logo
 
-Generated with the built-in imagegen tool. The transparent mark combines a lunar arc,
-a stylized lynx silhouette and an isometric cube in cyan and periwinkle.
+The Amiryx mark is an angular, beveled **A** in cyan, blue and periwinkle. It replaces the Lunoryx crescent emblem in the current source, not in older published releases.
 
-Project assets:
-- `assets/amiryx-logo.png`: 512 px PNG for the README and brand references.
-- `assets/amiryx.ico`: Windows executable icon, multiple sizes.
-- `assets/logo_data.h`: PNG embedded in the executable for the application icon and API Docs.
+- `assets/amiryx-logo.png`: 512 × 512 transparent master for README and macOS packaging.
+- `assets/amiryx.ico`: Windows application icon at 16, 32, 48, 64, 128 and 256 px.
+- `assets/logo_data.h`: 128 × 128 PNG embedded in the editor for the app icon and documentation panels.
 
-Original generation prompt (archived for attribution):
-
-> Use case: logo-brand. Asset type: application icon and logo mark for Lunoryx, a creative 3D scene editor with Lua scripting. Create one bold distinctive geometric emblem: an angular crescent embracing an isometric faceted cube, suggesting a luminous lunar lynx silhouette through negative space, abstract and elegant. Cyan and cool periwinkle on the mark, clean flat vector-like edges, high contrast, restrained subtle gradient, no glow haze. Centered square composition, generous clear padding, readable at 32 px. Transparent background. Mark only, no text, no letters, no mockup, no watermark.
+The mark was generated as original Amiryx artwork, then exported at application icon sizes. Platform marks are separate; see [their credit and usage notes](../assets/platforms/README.md).

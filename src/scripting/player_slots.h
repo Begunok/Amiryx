@@ -1,17 +1,22 @@
 #pragma once
+#include <string>
+#ifdef __linux__
 #include "src/runtime/game_saves.h"
 #include <chrono>
-#ifdef __linux__
 #include <sys/file.h>
 #endif
 
 namespace PlayerSlots {
-using Status=GameSaves::Status;
 inline bool ValidId(const std::string &id) {
   return id.size()==64 && id.find_first_not_of("0123456789abcdef")==std::string::npos &&
          id.find_first_not_of('0')!=std::string::npos;
 }
 
+// Only Linux has a verified private-root and locking implementation.
+// Keep the backend out of other players, including MinGW, while preserving
+// CLI ID validation and the same unavailable Lua contract on all platforms.
+#ifdef __linux__
+using Status=GameSaves::Status;
 // Lifetime is the authenticated player process, not a Lua state or scene.
 // A dedicated descriptor holds the lock independently of the asset cache.
 struct Host {
@@ -30,7 +35,6 @@ struct Host {
 };
 static std::unique_ptr<Host> active;
 inline bool Open(const std::string &root,const std::string &id) {
-#ifdef __linux__
   if (!g_PlayerMode || active || !ValidId(id) || root.size()<2 || root.front()!='/' ||
       HasEmbeddedNullOrControl(root) || NormalizePath(root)!=root ||
       root=="/__lunoryx_bundle__" || root.find("/__lunoryx_bundle__/")==0) return false;
@@ -50,10 +54,6 @@ inline bool Open(const std::string &root,const std::string &id) {
     active=std::move(host);
     return true;
   } catch (const std::exception &) { return false; }
-#else
-  (void)root;(void)id;
-  return false;
-#endif
 }
 inline void Start() {
   if (!g_PlayerMode) return;
@@ -75,12 +75,18 @@ inline const char *Code(Status status) {
   }
   return "unavailable";
 }
+#else
+inline void Start() {}
+#endif
 inline int Failure(lua_State *L,const char *reason) {
   lua_pushnil(L);
   lua_pushstring(L,reason);
   return 2;
 }
 template<bool Write> int Access(lua_State *L) {
+#ifndef __linux__
+  return Failure(L,"unavailable");
+#else
   if (!g_PlayerMode || !active) return Failure(L,"unavailable");
   if (lua_gettop(L)!=(Write?2:1) || !lua_isinteger(L,1)) return Failure(L,"invalid_arguments");
   const auto slot=lua_tointeger(L,1);
@@ -107,6 +113,7 @@ template<bool Write> int Access(lua_State *L) {
   lua_pushstring(L,Code(result.status));
   lua_pushinteger(L,result.version);
   return 3;
+#endif
 }
 inline void Install(lua_State *L) {
   lua_getglobal(L,"amiryx");

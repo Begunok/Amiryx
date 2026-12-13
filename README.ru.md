@@ -1,51 +1,51 @@
-<p align="center"><img src="assets/amiryx-logo.png" width="112" alt="Amiryx Studio" /></p>
+<p align="center">
+  <img src="assets/amiryx-logo.png" width="136" alt="Логотип Amiryx Studio" />
+</p>
+
 <h1 align="center">Amiryx Studio</h1>
+
+<p align="center">
+  <a href="docs/release-notes-v1.4.0.md"><img src="https://img.shields.io/badge/version-1.4.0%20dev-blue" alt="Версия 1.4.0 в разработке" /></a>
+  <a href="#platforms"><img src="https://img.shields.io/badge/platforms-Windows%20%7C%20Linux%20%7C%20macOS-555" alt="Windows, Linux, macOS" /></a>
+  <a href="https://github.com/kittkanev/Lunoryx/releases"><img src="https://img.shields.io/github/v/release/kittkanev/Lunoryx?label=release" alt="Последний опубликованный релиз" /></a>
+  <a href="https://github.com/kittkanev/Lunoryx/actions/workflows/tests.yml?query=branch%3Amain"><img src="https://github.com/kittkanev/Lunoryx/actions/workflows/tests.yml/badge.svg?branch=main" alt="Сборка и тесты main" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--only-blue" alt="GPL-3.0-only" /></a>
+</p>
+
 <p align="center"><a href="README.md">English</a> · <a href="README.ru.md">Русский</a></p>
 
-Редактор 3D-сцен, моделирования, анимаций, скриптов и самостоятельных игр.
+Amiryx Studio — открытый 3D-редактор и игровой движок. Создавайте сцены и модели, анимируйте объекты, пишите скрипты на Lua и собирайте самостоятельные игры в одном редакторе.
+
+**1.4.0 в разработке.** На странице релизов доступна последняя *опубликованная* сборка, которая может ещё называться Lunoryx. Для текущего кода Amiryx в `main` смотрите [проверки сборки](https://github.com/kittkanev/Lunoryx/actions/workflows/tests.yml?query=branch%3Amain), [заметки о версии](docs/release-notes-v1.4.0.md) и [список условий выпуска](docs/ru/MAJOR-UPDATE.md).
+
+<a id="platforms"></a>
+## Платформы
 
 <table align="center">
 <tr>
-<td align="center"><a href="https://github.com/kittkanev/Lunoryx/releases/latest"><img src="assets/platforms/windows.svg" height="94" alt="Windows" /></a><br/><strong>Windows x64</strong><br/><a href="https://github.com/kittkanev/Lunoryx/releases/latest">Релизы</a></td>
-<td align="center"><a href="https://github.com/kittkanev/Lunoryx/releases/latest"><img src="assets/platforms/macos.png" height="94" alt="macOS Finder" /></a><br/><strong>macOS 15+</strong><br/><a href="https://github.com/kittkanev/Lunoryx/releases/latest">Сборки и загрузки</a></td>
-<td align="center"><a href="#build-linux"><img src="assets/platforms/linux.png" height="94" alt="Linux Tux" /></a><br/><strong>Linux</strong><br/><a href="#build-linux">Сборка из исходников</a></td>
+<td align="center"><img src="assets/platforms/windows.svg" height="65" alt="Windows" /><br/><strong>Windows x64</strong><br/><a href="https://github.com/kittkanev/Lunoryx/releases/latest">Скачать</a></td>
+<td align="center"><img src="assets/platforms/linux.png" height="65" alt="Linux" /><br/><strong>Linux</strong><br/><a href="#build-linux">Собрать из исходников</a></td>
+<td align="center"><img src="assets/platforms/macos.png" height="65" alt="macOS" /><br/><strong>macOS 15+</strong><br/><a href="https://github.com/kittkanev/Lunoryx/releases/latest">Скачать</a></td>
 </tr>
 </table>
 
-В 1.3.1 исправлены очистка аудио и GPU, нечисловые границы объектов, ложные несохранённые изменения, смещения больших файлов, Lua-строки звуков и проверки генератора справки/упаковки macOS. [Отчёт об исправлениях](docs/validation/v1.3.1-fixes.md).
+## Первый проект
 
-Разработка 1.4.0: [черновик описания версии](docs/release-notes-v1.4.0.md), [реестр офлайн-обновления](docs/ru/MAJOR-UPDATE.md), [аутентификация паков внешним ключом](docs/ru/PACKAGE-AUTH.md). Возможности P1/P2 отслеживаются отдельно; крупное обновление ещё не объявлено завершённым.
-
-## Проекты и код
-
-При запуске откроется выбор проекта. Укажите имя и папку, создайте новый проект или выберите недавний. В папке хранятся `project.lunoryx`, `scripts/`, `assets/` и снимки восстановления. **Ctrl+S** сохраняет проект. Старые форматы 1/2 поддерживаются; при первом переходе на новый формат сохраняется копия `.pre-1.3.bak`.
-
-В **Explorer → Scripts → Create…** можно создать обычный или модульный скрипт Amiryx Scripting (Lua). Модули Lua подключаются через `require("Module1")` из скриптов этого проекта; загрузка внешних нативных модулей запрещена.
-
-Amiryx Scripting — API поверх Lua 5.4 со стабильными ID объектов. Старые функции Lua сохранены.
-
-```lua
-local cube = luaryx.create("Cube", "cube")
-cube:property("score", 10)
-
-```
-
-[Подробное руководство по скриптам](docs/ru/SCRIPTING.md)
+1. Откройте **Projects** и создайте проект в новой локальной папке. Для первого запуска можно выбрать готовый платформер **Sky Steps**.
+2. Добавьте сетку через **Tools → Build**. **Tab** открывает редактирование; **1 / 2 / 3** переключают вершины, рёбра и грани.
+3. Измените `Main.amiryx`. **F5** запускает активный скрипт, **F6** включает и останавливает Play. **Ctrl+S** сохраняет сцену.
+4. В **Tools → Game / Build** соберите отдельную игру. Для проверки запустите её из другой папки без исходного проекта.
 
 ## Возможности
 
-- Объекты и меши, трансформации, скульптинг, модификаторы, булевы операции и UV через xatlas.
-- PBR-материалы, HDR, FXAA, тени солнца и текстуры.
-- Анимации, персонаж, AABB-физика, триггеры, звук и дизайнер интерфейса.
-- Отмена и повтор действий, восстановление, диагностика Lua и MCP.
-- Сборка самостоятельной игры со сценой и ресурсами.
-
-Для Lua действуют ограничения памяти и инструкций. MCP по умолчанию разрешает чтение; `--allow-write` включает изменения, `--allow-lua` дополнительно разрешает исполнение Lua. Для запуска Lua через MCP нужны оба параметра. См. [границы и ограничения безопасности](docs/AUDIT-REMEDIATION.md) и [предыдущие исправления аудита](docs/AUDIT-REMEDIATION.md).
+- **Моделинг:** инверсия и выделение границ, общий отступ для граней, привязка, пропорциональное движение, разрез по петле, нож, фаска и цвета вершин. [Список инструментов и ограничения](docs/validation/amiryx-modeling-roadmap.md).
+- **Игровые сцены:** объектная анимация, управление персонажем, триггеры, звук, интерфейс игры и [урок Sky Steps](docs/sky-steps.md).
+- **Скрипты и экспорт:** [Amiryx Scripting](docs/ru/SCRIPTING.md) использует Lua 5.4. Новые скрипты получают расширение `.amiryx`, старые `.lua` и `.luaryx` сохраняют имена. Проекты с C# требуют переноса на Lua без перезаписи исходников. GLB экспортирует статические модели; сборщик игры включает сцену, скрипты и ресурсы. [Игровые пакеты и ключи](docs/ru/PACKAGE-AUTH.md).
 
 <a id="build-linux"></a>
 ## Сборка на Linux
 
-Нужны компилятор C++17, Make, CMake, SDL2, Lua 5.4 и заголовки OpenGL, Rust из `rust-toolchain.toml`.
+Нужны компилятор C++17, Make, CMake, пакеты разработки SDL2 и Lua 5.4, заголовки OpenGL и Rust из `rust-toolchain.toml`.
 
 ```sh
 bash tools/prepare_modeling.sh
@@ -53,10 +53,6 @@ make -j2
 ./engine
 ```
 
-Проверки: `make test test-integration test-physics test-rust`. Графическим тестам нужен дисплей или offscreen-драйвер SDL с OpenGL. [Русское руководство](docs/ru/README.md) · [English handbook](docs/en/README.md).
+Базовые проверки: `make test test-integration test-physics test-rust`. Рендер использует OpenGL 2.1 compatibility. Требования и управление описаны в [русском руководстве](docs/ru/README.md) и [английском руководстве](docs/en/README.md).
 
-## Проверка и лицензия
-
-Отчёт релиза содержит фактические результаты тестов, сборки платформ и известные ограничения. Конечный набор проверок не доказывает отсутствие всех возможных ошибок и уязвимостей. Неподписанная сборка не подтверждает издателя средствами ОС.
-
-Код движка распространяется под **GPL-3.0-only**. См. [LICENSE](LICENSE), [NOTICE](NOTICE) и [лицензии зависимостей](NOTICE). Для логотипов платформ и сторонних компонентов сохраняются их собственные условия.
+[Сообщить об ошибке](https://github.com/kittkanev/Lunoryx/issues) · [Как внести вклад](CONTRIBUTING.md) · [Лицензия](LICENSE) · [Источники значков](assets/platforms/README.md)
