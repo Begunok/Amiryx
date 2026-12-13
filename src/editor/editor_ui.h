@@ -40,6 +40,7 @@ static void SelectObject(int index,bool toggle=false) {
 }
 static void NewScript(bool module=false) {
     for(size_t i=0;i<g_Studio.Scripts.size();++i)if(!g_Studio.Scripts[i].Allocated) {
+        g_ScriptEditors[i]=ScriptEditorTab{};
         auto& script=g_Studio.Scripts[i];script.Open=true;script.Allocated=true;script.Code[0]='\0';script.Module=module;
         std::snprintf(script.Name,sizeof(script.Name),"%s%d.%s",module?"Module":"Script",int(i)+1,"amiryx");
         std::snprintf(script.Code,sizeof(script.Code),"%s",module?"local Module = {}\n\nfunction Module.greet()\n    return \"Hello from an Amiryx module\"\nend\n\nreturn Module\n":"-- Amiryx Scripting: shared scene API, stable handles and project modules.\nlocal actor = amiryx.create(\"Amiryx Cube\", \"cube\")\nactor:position(0, 1, 0)\n\nfunction on_update(dt)\n    -- actor remains valid when other objects are removed.\nend\n");

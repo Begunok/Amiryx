@@ -32,10 +32,12 @@ static void CheckLua(const char* script) {
 #include "easing_integration_tests.h"
 #include "camera_input_tests.h"
 #include "text_editor_regressions.h"
+#include "code_find_tests.h"
 #include "sky_steps_tests.h"
 static int ThrowingBinding(lua_State*) { throw std::runtime_error("test exception"); }
 int main() {
     TestTextEditorComments();
+    CheckCodeFind();
     CheckEditorCameraInput();
     TestPackageKey packageKey;
     InitLuaState();

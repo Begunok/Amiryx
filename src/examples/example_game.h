@@ -106,6 +106,7 @@ static void CreateSampleGame() {
   sound.Name = "Gem pickup";
   sound.Data = ExampleTone();
   g_Sounds.push_back(std::move(sound));
+  ResetScriptEditors();
   for (auto &script : g_Studio.Scripts)
     script = ScriptDocument();
   auto &script = g_Studio.Scripts[0];

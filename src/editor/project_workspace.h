@@ -31,6 +31,7 @@ static bool CreateProjectFolder(const std::string& name,const std::string& folde
       throw std::runtime_error("Sky Steps requires an empty project folder");
     if(g_PhysicsRunning)StopSimulation();
     if(skySteps)StopAnimationPreview();
+    ResetScriptEditors();
     UnloadAllStudioSounds();ClearStudioTextures();g_Objects.clear();g_Sounds.clear();g_Game=StudioGameSettings();for(auto& doc:g_Studio.Scripts)doc=ScriptDocument();auto& main=g_Studio.Scripts[0];main.Allocated=main.Open=true;std::snprintf(main.Name,sizeof(main.Name),"Main.amiryx");std::snprintf(main.Code,sizeof(main.Code),"-- Amiryx Scripting project entry\nfunction on_update(dt)\nend\n");
     // Format source strings contain real newlines on disk.
     std::string source=main.Code;for(size_t at=0;(at=source.find("\\n",at))!=std::string::npos;)source.replace(at,2,"\n");std::snprintf(main.Code,sizeof(main.Code),"%s",source.c_str());

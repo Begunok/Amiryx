@@ -687,8 +687,10 @@ void TextEditor::HandleKeyboardInputs()
 {
 	ImGuiIO& io = ImGui::GetIO();
 	auto shift = io.KeyShift;
-	auto ctrl = io.ConfigMacOSXBehaviors ? io.KeySuper : io.KeyCtrl;
-	auto alt = io.ConfigMacOSXBehaviors ? io.KeyCtrl : io.KeyAlt;
+	// ImGui already maps Command to logical Ctrl. Keep physical Control
+	// usable on macOS as well, and leave Option/Alt text entry alone.
+	auto ctrl = io.KeyCtrl || (io.ConfigMacOSXBehaviors && io.KeySuper);
+	auto alt = io.KeyAlt;
 
 	if (ImGui::IsWindowFocused())
 	{
@@ -703,7 +705,8 @@ void TextEditor::HandleKeyboardInputs()
 			Undo();
 		else if (!IsReadOnly() && !ctrl && !shift && alt && ImGui::IsKeyPressed(ImGuiKey_Backspace))
 			Undo();
-		else if (!IsReadOnly() && ctrl && !shift && !alt && ImGui::IsKeyPressed(ImGuiKey_Y, false))
+		else if (!IsReadOnly() && ctrl && !alt &&
+			((!shift && ImGui::IsKeyPressed(ImGuiKey_Y, false)) || (shift && ImGui::IsKeyPressed(ImGuiKey_Z, false))))
 			Redo();
 		else if (!ctrl && !alt && ImGui::IsKeyPressed(ImGuiKey_UpArrow))
 			MoveUp(1, shift);
@@ -1101,7 +1104,8 @@ void TextEditor::Render()
 	if (mScrollToCursor)
 	{
 		EnsureCursorVisible();
-		ImGui::SetWindowFocus();
+		// A find field can move the selection without yielding keyboard focus.
+		if (mHandleKeyboardInputs) ImGui::SetWindowFocus();
 		mScrollToCursor = false;
 	}
 }
@@ -2153,6 +2157,12 @@ void TextEditor::ColorizeRange(int aFromLine, int aToLine)
 			buffer[j] = col.mChar;
 			col.mColorIndex = PaletteIndex::Default;
 		}
+
+		// Recursive std::regex implementations can exhaust the stack while
+		// painting one long token (e.g. generated Lua). Keep the full line
+		// editable and searchable, but leave that line's token colors plain.
+		if (!mLanguageDefinition.mTokenize && !mRegexList.empty() && buffer.size() > 1024)
+			continue;
 
 		const char * bufferBegin = &buffer.front();
 		const char * bufferEnd = bufferBegin + buffer.size();
