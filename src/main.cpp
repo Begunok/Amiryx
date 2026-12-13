@@ -966,6 +966,9 @@ static bool ExportGLBLocal(const std::vector<GameObject>& objects,const std::str
 #include "src/scripting/studio_mcp.h"
 #include "tests/gizmo_smoke.h"
 #include "tests/game_smoke.h"
+#ifdef LUNORYX_TESTING
+#include "tests/sky_steps_smoke.h"
+#endif
 #include "tests/runtime_smoke.h"
 #include "tests/selection_smoke.h"
 #include "tests/game_gui_smoke.h"
@@ -1177,6 +1180,9 @@ int main(int argc, char* argv[]) {
     RuntimeSmoke runtimeSmoke;runtimeSmoke.Enabled=TestEnvironment("LUNORYX_RUNTIME_SMOKE")!=nullptr;
     GameGUISmoke guiSmoke;guiSmoke.Enabled=TestEnvironment("LUNORYX_GAME_GUI_SMOKE")!=nullptr;
     GameSmokeTest gameSmoke;gameSmoke.Enabled=TestEnvironment("LUNORYX_GAME_SMOKE")!=nullptr;gameSmoke.CheckWindow(window);
+#ifdef LUNORYX_TESTING
+    SkyStepsSmoke skyCourse;
+#endif
     GizmoSmokeTest gizmoSmoke;gizmoSmoke.Enabled=TestEnvironment("LUNORYX_GIZMO_SMOKE")!=nullptr;gizmoSmoke.Initialize();
     Uint32 lastTicks = SDL_GetTicks();
     bool flyCaptured=false;
@@ -1201,6 +1207,9 @@ int main(int argc, char* argv[]) {
         float dt = (float)(currentTicks - lastTicks) / 1000.0f;
         if (dt > 0.1f) dt = 0.1f;
         if(gameSmoke.Enabled)dt=1.f/60;
+#ifdef LUNORYX_TESTING
+        if(skyCourse.Enabled)dt=1.f/60;
+#endif
         lastTicks = currentTicks;
 
         SDL_Event event;
@@ -1271,7 +1280,11 @@ int main(int argc, char* argv[]) {
         if(runtimeDt>0){UpdateLuaScript(runtimeDt);if(g_PhysicsRunning)AdvanceAnimations(runtimeDt);}
         if(g_PhysicsRunning&&runtimeDt>0) {
             if((g_PlayerMode||g_Studio.SceneActive)&&!io.WantTextInput) {
-                const auto movement=pads.gameplay(SDL_GetKeyboardState(nullptr));
+                const Uint8* keys=SDL_GetKeyboardState(nullptr);
+#ifdef LUNORYX_TESTING
+                if(skyCourse.Enabled)keys=skyCourse.Input(pads,window);
+#endif
+                const auto movement=pads.gameplay(keys);
                 for(auto& object:g_Objects)if(object.Character&&object.Dynamic) {
                     float x=movement.x,z=movement.z;
                     bool jump=movement.jump;gameSmoke.Input(object,x,z,jump);
@@ -1588,6 +1601,9 @@ int main(int argc, char* argv[]) {
         if(!g_PlayerMode&&!g_ShowProjectPicker&&(g_RequestRecovery||SDL_GetTicks()-lastRecovery>=Uint32(g_Preferences.RecoverySeconds*1000))){lastRecovery=SDL_GetTicks();g_RequestRecovery=false;if(ProjectDirty())SaveRecoverySnapshot();}
         SDL_GL_SwapWindow(window);
         if(gameSmoke.Enabled){if(gameSmoke.Phase==0&&g_GameScore==3&&gameSmoke.AudioEnergy>.01){g_RestartGame=true;gameSmoke.Phase=1;}else if(gameSmoke.Phase==1&&g_GameScore==0){bool reset=true;for(const auto& o:g_Objects)if(o.Name.find("Gem ")==0){auto p=o.Properties.find("Collected");reset=reset&&p!=o.Properties.end()&&!p->second.BoolValue;}if(reset){gameSmoke.Passed=true;done=true;}}}
+#ifdef LUNORYX_TESTING
+        if(skyCourse.Enabled)skyCourse.Check(done);
+#endif
     }
     if(gameSmoke.Enabled)std::cout<<(gameSmoke.Passed?"PASS: third-person input, physics, all pickups, score, embedded audio, HUD and restart\n":"FAIL: third-person game smoke did not complete\n");
 
@@ -1611,6 +1627,9 @@ int main(int argc, char* argv[]) {
     SDL_GL_DeleteContext(gl_context);
     SDL_DestroyWindow(window);
     SDL_Quit();
+#ifdef LUNORYX_TESTING
+    if(skyCourse.Enabled&&!skyCourse.Passed)return 1;
+#endif
 
     return (guiSmoke.Enabled&&!guiSmoke.Passed)||(selectionSmoke.Enabled&&!selectionSmoke.Passed)||(runtimeSmoke.Enabled&&!runtimeSmoke.Passed)||(gizmoSmoke.Enabled&&!gizmoSmoke.Passed)||(gameSmoke.Enabled&&!gameSmoke.Passed)?1:0;
 }

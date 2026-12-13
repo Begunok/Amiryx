@@ -36,6 +36,18 @@ static void CheckLua(const char* script) {
 #include "sky_steps_tests.h"
 static int ThrowingBinding(lua_State*) { throw std::runtime_error("test exception"); }
 int main() {
+    // Test runner only, in the driver's fresh working directory. Use the same
+    // template factory and folder save path as the Projects launcher.
+    if (TestEnvironment("AMIRYX_TEST_SKY_FOLDER")) {
+        InitializeStudio();
+        InitLuaState();
+        const std::string dir = "Sky Steps";
+        const bool ok = !std::filesystem::exists(dir) && CreateProjectFolder("Tutorial", dir, true)
+                     && OpenProjectFolder(dir) && SaveCurrentProject() && OpenProjectFolder(dir);
+        if (!ok) std::cerr << g_ConsoleOutput;
+        ShutdownLuaState();
+        return ok ? 0 : 1;
+    }
     TestTextEditorComments();
     CheckCodeFind();
     CheckEditorCameraInput();

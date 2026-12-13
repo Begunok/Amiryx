@@ -58,6 +58,13 @@ jobs:
           LUNORYX_TEST_RUNTIME="$PWD/engine-testing" LUNORYX_GAME_GUI=1 LUNORYX_GAME_SMOKE=1 SDL_VIDEODRIVER=offscreen LIBGL_ALWAYS_SOFTWARE=1 LUNORYX_CAPTURE_PATH="$PWD/build/game-linux.png" python3 tools/test_game_package.py ./engine
       - name: Check all ten curves in the relocated Linux player
         run: SDL_VIDEODRIVER=offscreen LIBGL_ALWAYS_SOFTWARE=1 python3 tools/test_packed_easing.py ./engine ./engine-testing
+      - name: Play and restart the relocated Sky Steps tutorial on Linux
+        env:
+          SDL_VIDEODRIVER: offscreen
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: |
+          python3 -B tools/test_sky_course.py ./engine ./engine-testing ./tests/engine_tests
+          python3 -B tools/test_sky_course.py ./engine ./engine-testing ./tests/engine_tests --negative
       - name: Test relocated Linux player save slots
         run: python3 tools/test_player_slots.py ./engine-testing
       - name: Test release player save slots on Linux
@@ -324,6 +331,13 @@ jobs:
         run: |
           python tools/test_packed_easing.py ./engine.exe ./engine-testing.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Play and restart the relocated Sky Steps tutorial on Windows
+        shell: pwsh
+        env:
+          GALLIUM_DRIVER: llvmpipe
+        run: |
+          python -B tools/test_sky_course.py ./engine.exe ./engine-testing.exe ./engine_tests.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Verify no-credential Windows signing path
         shell: pwsh
         run: ./tools/sign_release_windows.ps1 -ArtifactRoot .
@@ -408,6 +422,8 @@ jobs:
           build/GemTrail.app/Contents/MacOS/Game --verify-package
           python3 tools/test_packed_easing.py build/macos/Amiryx.app/Contents/MacOS/Amiryx ./engine-testing
           tar -czf 'build/macos-${{ matrix.architecture }}.tar.gz' -C build/macos Amiryx.app
+      - name: Play and restart the relocated Sky Steps tutorial on macOS
+        run: python3 -B tools/test_sky_course.py build/macos/Amiryx.app/Contents/MacOS/Amiryx ./engine-testing ./tests/engine_tests
       - name: Test release player save slots in a relocated macOS app
         run: python3 tools/test_release_slots.py build/macos/Amiryx.app/Contents/MacOS/Amiryx
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
