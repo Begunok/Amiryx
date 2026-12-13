@@ -8,6 +8,8 @@ struct ModelingState {
   uint64_t Object = 0;
   std::array<float,3> VertexColor = {{1.f,.2f,.1f}};
   float BrushRadius = 1.f, BrushStrength = .5f;
+  std::vector<std::pair<Vec3,Vec3>> CutLines;
+  uint64_t CutSeed = 0, CutFingerprint = 0;
   std::set<uint32_t> Selected;
   std::vector<std::pair<uint32_t, uint32_t>> Edges;
 };
@@ -90,6 +92,46 @@ QueueSelectedMesh(const std::function<void(GameObject &)> &operation,
       }
     throw std::runtime_error("Selected object no longer exists");
   }, preserveSelection);
+}
+static bool LoopCutSeed(uint64_t &edge) {
+  if (!g_Modeling.Edit || g_Modeling.Mode!=1 || g_Modeling.Selected.size()!=1 ||
+      g_ModelBusy || g_PhysicsRunning || g_AnimationPreview || g_SelectedObjectIndex<0 ||
+      size_t(g_SelectedObjectIndex)>=g_Objects.size()) return false;
+  const auto &o=g_Objects[size_t(g_SelectedObjectIndex)];
+  const auto index=*g_Modeling.Selected.begin();
+  if (!o.Visible || !o.GeometryNodes.empty() || !o.Modifiers.empty() ||
+      o.Id!=g_Modeling.Object || index>=g_Modeling.Edges.size()) return false;
+  const auto &e=g_Modeling.Edges[index];
+  edge=Model::Edge(e.first,e.second);
+  return true;
+}
+static void CancelLoopCut() { g_Modeling.CutLines.clear(); }
+static void BeginLoopCut() {
+  CancelLoopCut();
+  uint64_t seed=0;
+  if (!LoopCutSeed(seed)) return;
+  try {
+    auto preview=Model::PreviewLoopCut(Model::Editable(g_Objects[size_t(g_SelectedObjectIndex)]),seed);
+    g_Modeling.CutLines=std::move(preview.Lines);
+    g_Modeling.CutSeed=seed;
+    g_Modeling.CutFingerprint=StudioSceneFingerprint(g_Objects);
+  } catch (const std::exception &error) {
+    AppendConsole(std::string("Loop cut: ")+error.what()+"\n");
+  }
+}
+static void ApplyLoopCut() {
+  if (g_Modeling.CutLines.empty()) return;
+  CancelLoopCut();
+  uint64_t seed=0;
+  if (!LoopCutSeed(seed) || seed!=g_Modeling.CutSeed ||
+      StudioSceneFingerprint(g_Objects)!=g_Modeling.CutFingerprint) {
+    AppendConsole("Loop cut cancelled because the scene or selection changed.\n");
+    return;
+  }
+  QueueSelectedMesh([seed](GameObject &object) {
+    auto result=Model::PreviewLoopCut(Model::Editable(object),seed);
+    Model::ToObject(object,result.Mesh);
+  });
 }
 static void QueueInsetSelectedFaces(float width, bool region = false) {
   if (!g_Modeling.Edit || g_Modeling.Mode != 2 || g_Modeling.Selected.empty() ||
@@ -181,6 +223,7 @@ static void QueueSnapElements(uint32_t a, uint32_t b) {
 }
 static void ToggleModelEdit() {
   if(g_ModelBusy||g_PhysicsRunning||g_AnimationPreview)return;
+  CancelLoopCut();
   if(g_Modeling.Edit){g_Modeling.Edit=false;g_Modeling.Selected.clear();g_Selection.Dragging=false;return;}
   if(g_SelectedObjectIndex<0||size_t(g_SelectedObjectIndex)>=g_Objects.size())return;
   auto& o=g_Objects[size_t(g_SelectedObjectIndex)];if(!o.GeometryNodes.empty())return;
@@ -259,6 +302,18 @@ static void RenderModelTools() {
         SelectMeshBoundaryEdges();
       if (ImGui::IsItemHovered())
         ImGui::SetTooltip("Find edges used by exactly one face. Interior and nonmanifold edges are not selected.");
+      if (g_Modeling.Mode==1) {
+        uint64_t seed=0;
+        ImGui::BeginDisabled(!LoopCutSeed(seed));
+        if (ImGui::Button("Preview loop cut (L)")) BeginLoopCut();
+        ImGui::EndDisabled();
+        if (!g_Modeling.CutLines.empty()) {
+          ImGui::Text("Midpoint cut: %d quads",int(g_Modeling.CutLines.size()));
+          if (ImGui::Button("Apply cut (Enter)")) ApplyLoopCut();
+          ImGui::SameLine();
+          if (ImGui::Button("Cancel cut (Esc)")) CancelLoopCut();
+        } else ImGui::TextWrapped("Select one edge on a visible quad strip without modifiers.");
+      }
       ImGui::ColorEdit3("Vertex color (linear RGB)", g_Modeling.VertexColor.data(),
                         ImGuiColorEditFlags_Float | ImGuiColorEditFlags_DisplayRGB);
       ImGui::BeginDisabled(g_Modeling.Selected.empty() || g_AnimationPreview);
@@ -486,6 +541,29 @@ static void DrawModelSelection(float distance, float pitch, float yaw,
   };
   auto *draw = ImGui::GetWindowDrawList();
   auto mouse = ImGui::GetIO().MousePos;
+  const bool cutKeys=g_Studio.SceneHovered && !ImGui::GetIO().WantTextInput &&
+                     !ImGui::IsMouseDown(1) && !ImGuizmo::IsUsing();
+  if (cutKeys && ImGui::IsKeyPressed(ImGuiKey_L,false)) BeginLoopCut();
+  if (!g_Modeling.CutLines.empty()) {
+    uint64_t seed=0;
+    if (!LoopCutSeed(seed) || seed!=g_Modeling.CutSeed ||
+        (cutKeys && ImGui::IsKeyPressed(ImGuiKey_Escape,false))) {
+      CancelLoopCut();
+      return;
+    }
+    if (cutKeys && ImGui::IsKeyPressed(ImGuiKey_Enter,false)) {
+      ApplyLoopCut();
+      return;
+    }
+    draw->PushClipRect(g_Studio.SceneMin,ImVec2(g_Studio.SceneMin.x+g_Studio.SceneSize.x,
+                                               g_Studio.SceneMin.y+g_Studio.SceneSize.y),true);
+    for (const auto &line:g_Modeling.CutLines)
+      if (StudioProjectPoint(clip,line.first,0,0,1,1).Valid &&
+          StudioProjectPoint(clip,line.second,0,0,1,1).Valid)
+        draw->AddLine(screen(line.first),screen(line.second),IM_COL32(255,215,35,255),3.f);
+    draw->PopClipRect();
+    return;
+  }
   const bool snapping = g_Selection.Tool == 0 && g_Modeling.Mode != 2 &&
       !g_ModelBusy && !g_AnimationPreview && o.Visible && o.Modifiers.empty() &&
       g_Studio.SceneHovered && !ImGui::GetIO().WantTextInput &&

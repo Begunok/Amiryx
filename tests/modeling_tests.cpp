@@ -235,6 +235,72 @@ static void TestVertexStamp() {
     }
     std::cout << "PASS: masked linear vertex stamp, repeat blend, bounds and atomic rejection\n";
 }
+static void TestLoopCut() {
+    StudioMesh original;
+    original.Positions={0,0,0, 1,0,0, 2,0,0, 0,1,0, 1,1,0, 2,1,0};
+    original.Faces={{0,1,4,3},{1,2,5,4}};
+    original.Seams={Model::Edge(1,4),Model::Edge(0,1)};
+    original.FaceMaterials={1,2};
+    for(size_t i=0;i<6;++i) {
+        const float u=original.Positions[3*i]*.5f,v=original.Positions[3*i+1];
+        original.UV.insert(original.UV.end(),{u,v});
+        original.Colors.insert(original.Colors.end(),{u,v,1});
+    }
+    Model::Triangulate(original);
+    const auto plan=Model::PreviewLoopCut(original,Model::Edge(1,4));
+    const auto &m=plan.Mesh;
+    assert(plan.Lines.size()==2 && m.Faces.size()==4 && m.Positions.size()==27);
+    assert(original.Faces.size()==2 && original.Positions.size()==18 && original.Seams.size()==2);
+    assert((m.FaceMaterials==std::vector<uint32_t>{1,2,1,2}));
+    assert((m.Seams==std::vector<uint64_t>{Model::Edge(1,6),Model::Edge(6,4),Model::Edge(0,1)}));
+    for(uint32_t i=6;i<9;++i) {
+        assert(m.Positions[3*i+1]==.5f && m.UV[2*i+1]==.5f && m.Colors[3*i+1]==.5f);
+        assert(m.UV[2*i]==m.Positions[3*i]*.5f && m.Colors[3*i]==m.UV[2*i]);
+    }
+    std::map<uint64_t,int> count;
+    for(const auto &f:m.Faces) {
+        assert(f.size()==4 && std::count(f.begin(),f.end(),6)==1);
+        for(size_t j=0;j<4;++j) ++count[Model::Edge(f[j],f[(j+1)%4])];
+    }
+    assert(!count.count(Model::Edge(1,4)) && count[Model::Edge(1,6)]==2 && count[Model::Edge(4,6)]==2);
+    assert(Model::PreviewLoopCut(original,Model::Edge(0,3)).Lines.size()==2);
+    GameObject cube("Loop cube");
+    auto closed=Model::FromObject(cube);
+    Model::Polygonize(closed);
+    const auto loop=Model::PreviewLoopCut(closed,Model::Edge(closed.Faces[0][0],closed.Faces[0][1]));
+    assert(loop.Lines.size()==4 && loop.Mesh.Faces.size()==10 && loop.Mesh.Positions.size()==36);
+    for(int kind=0;kind<6;++kind) {
+        auto bad=original;
+        if(kind==0) bad.Faces[1]={1,2,4};
+        if(kind==1) std::reverse(bad.Faces[1].begin(),bad.Faces[1].end());
+        if(kind==2) { bad.Faces.push_back({1,4,3}); bad.FaceMaterials.push_back(1); }
+        if(kind==3) bad.Positions[17]=.2f;
+        if(kind==4) bad.Positions[15]=.5f;
+        const auto before=bad;
+        bool rejected=false;
+        try { Model::PreviewLoopCut(bad,kind==5?Model::Edge(0,5):Model::Edge(1,4)); }
+        catch(const std::runtime_error&) { rejected=true; }
+        assert(rejected && before.Positions==bad.Positions && before.Faces==bad.Faces &&
+               before.Indices==bad.Indices && before.UV==bad.UV && before.Colors==bad.Colors &&
+               before.Seams==bad.Seams && before.FaceMaterials==bad.FaceMaterials);
+    }
+    auto duplicate=original;
+    duplicate.Faces[1]={3,4,1,0};
+    bool rejected=false;
+    try { Model::PreviewLoopCut(duplicate,Model::Edge(1,4)); }
+    catch (const std::runtime_error&) { rejected=true; }
+    assert(rejected);
+    StudioMesh strip;
+    for(uint32_t x=0;x<=1025;++x) {
+        strip.Positions.insert(strip.Positions.end(),{float(x),0,0,float(x),1,0});
+        if(x) strip.Faces.push_back({2*x-2,2*x,2*x+1,2*x-1});
+    }
+    rejected=false;
+    try { Model::PreviewLoopCut(strip,Model::Edge(0,1)); }
+    catch (const std::runtime_error&) { rejected=true; }
+    assert(rejected && strip.Faces.size()==1025 && strip.Positions.size()==1026*6);
+    std::cout << "PASS: open and closed loop cuts, shared mids, seams, UV, colors and rejection\n";
+}
 static void TestSelectedVertexColor() {
     StudioMesh m;
     m.Positions={0,0,0, 1,0,0, 0,1,0};
@@ -263,6 +329,7 @@ int main(){
     TestProportionalMove();
     TestSelectedVertexColor();
     TestVertexStamp();
+    TestLoopCut();
     GameObject cube("Cube");auto mesh=Model::FromObject(cube);Model::Polygonize(mesh);assert(mesh.Faces.size()==6);Model::ToObject(cube,mesh);assert(std::abs(Volume(cube)-1)<1e-6);
     auto original=cube;StudioModifier array;array.Type=StudioModifier::Array;array.Offset[0]=2;Model::AddModifier(cube,array);assert(cube.Faces.size()==12&&cube.BaseMesh.Faces.size()==6);Model::ApplyModifiers(cube);assert(cube.Modifiers.empty());
     GameObject other("Other");other.Position[0]=.5f;auto u=Model::Boolean(original,other,0),d=Model::Boolean(original,other,1),i=Model::Boolean(original,other,2);assert(std::abs(Volume(u)-1.5)<1e-5&&std::abs(Volume(d)-.5)<1e-5&&std::abs(Volume(i)-.5)<1e-5);

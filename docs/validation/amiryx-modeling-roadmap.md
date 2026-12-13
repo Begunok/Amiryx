@@ -11,7 +11,7 @@ existing Amiryx editor style and project compatibility are retained.
 | 3 | Fill selected vertex colors | Preserve other vertices, undo/redo, save/reopen, GLB color output | Implemented; matrix pending |
 | 4 | Bevel selected edges | Bounded width, manifold/boundary fixtures, preserve UV and materials | Planned |
 | 5 | Inset as a region | Adjacent faces share inset rims; concavity and invalid input checked | Connected convex coplanar patches implemented; matrix pending |
-| 6 | Loop cut with preview | Cancel leaves the mesh unchanged; UV/material interpolation tested | Planned |
+| 6 | Loop cut with preview | Cancel leaves the mesh unchanged; UV/material interpolation tested | [Single midpoint cut on quad strips](loop-cut.md) tested on Linux; matrix pending |
 | 7 | Knife with vertex snapping | Exact vertex/edge hits; invalid cuts rejected atomically | Planned |
 | 8 | Vertex and edge snap | World/local targets honor visibility; stable undo | [Same-mesh vertex and edge midpoint](mesh-snap.md); depth and matrix validation pending |
 | 9 | Proportional editing | Adjustable radius and falloff, with bounded selection and undo | Implemented for Move Elements; matrix pending |

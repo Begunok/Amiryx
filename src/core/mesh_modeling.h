@@ -320,6 +320,115 @@ inline uint32_t AppendVertex(StudioMesh &out, const StudioMesh &source,
                        source.Colors[i * 3 + 2]});
   return n;
 }
+// A single midpoint cut across a complete quad strip. Traverse *all*
+// incidences of each cut edge so a partial strip cannot leave T-junctions.
+struct LoopCutResult {
+  StudioMesh Mesh;
+  std::vector<std::pair<Vec3,Vec3>> Lines;
+};
+inline void CheckCutQuad(const StudioMesh &m, const std::vector<uint32_t> &face) {
+  if (face.size()!=4) throw std::runtime_error("Loop cut requires a complete quad strip");
+  Vec3 p[4], e[4];
+  for (int i=0;i<4;++i) p[i]=Point(m,face[i]);
+  double scale2=0;
+  for (int i=0;i<4;++i) {
+    e[i]=Subtract(p[(i+1)%4],p[i]);
+    scale2=std::max(scale2,double(Dot(e[i],e[i])));
+  }
+  const Vec3 n=Cross(e[0],e[1]);
+  const double length=std::sqrt(double(Dot(n,n)));
+  if (!std::isfinite(length) || length<=scale2*1e-7 ||
+      std::abs(double(Dot(n,e[2])))>length*std::sqrt(scale2)*1e-5)
+    throw std::runtime_error("Loop cut requires planar nondegenerate quads");
+  for (int i=0;i<4;++i)
+    if (!(Dot(n,Cross(e[i],e[(i+1)%4]))>length*scale2*1e-7))
+      throw std::runtime_error("Loop cut requires convex quads");
+}
+inline LoopCutResult PreviewLoopCut(const StudioMesh &source, uint64_t seed) {
+  Check(source);
+  struct Side { uint32_t Face, Start; };
+  std::map<uint64_t,std::vector<Side>> incidence;
+  size_t corners=0;
+  for (uint32_t i=0;i<source.Faces.size();++i) {
+    const auto &f=source.Faces[i];
+    corners+=f.size();
+    if (corners>65536) throw std::runtime_error("Loop preview exceeds 65536 mesh corners");
+    for (uint32_t j=0;j<f.size();++j)
+      incidence[Edge(f[j],f[(j+1)%f.size()])].push_back({i,j});
+  }
+  std::map<uint32_t,uint32_t> cuts;
+  std::set<uint64_t> seen{seed};
+  std::vector<uint64_t> pending{seed};
+  for (size_t cursor=0;cursor<pending.size();++cursor) {
+    const auto entry=incidence.find(pending[cursor]);
+    if (entry==incidence.end()) throw std::runtime_error("Choose a valid mesh edge");
+    const auto &sides=entry->second;
+    if (sides.size()>2) throw std::runtime_error("Loop cut cannot cross a nonmanifold edge");
+    if (sides.size()==2 && (sides[0].Face==sides[1].Face ||
+        source.Faces[sides[0].Face][sides[0].Start]==source.Faces[sides[1].Face][sides[1].Start]))
+      throw std::runtime_error("Loop cut requires consistent face winding");
+    for (const auto &side:sides) {
+      const auto &f=source.Faces[side.Face];
+      const uint32_t j=side.Start;
+      const auto inserted=cuts.emplace(side.Face,j);
+      if (!inserted.second) {
+        if ((inserted.first->second+2)%4!=j)
+          throw std::runtime_error("Loop cut cannot cross its own path");
+        continue;
+      }
+      if (cuts.size()>1024) throw std::runtime_error("Loop cut exceeds 1024 faces");
+      CheckCutQuad(source,f);
+      const auto opposite=Edge(f[(j+2)%4],f[(j+3)%4]);
+      if (seen.insert(opposite).second) pending.push_back(opposite);
+    }
+  }
+  LoopCutResult result;
+  auto &out=result.Mesh;
+  out=source;
+  out.Normals.clear();
+  std::map<uint64_t,uint32_t> mid;
+  for (const auto edge:pending) {
+    const uint32_t a=uint32_t(edge>>32), b=uint32_t(edge);
+    const auto id=AppendVertex(out,source,a,Mul(Add(Point(source,a),Point(source,b)),.5f));
+    mid.emplace(edge,id);
+    auto blend=[&](std::vector<float> &values,size_t channels) {
+      if (values.empty()) return;
+      for (size_t k=0;k<channels;++k)
+        values[id*channels+k]=float(.5*(double(values[a*channels+k])+values[b*channels+k]));
+    };
+    blend(out.UV,2);
+    blend(out.Colors,3);
+  }
+  std::set<uint64_t> segments;
+  for (const auto &cut:cuts) {
+    const auto &f=source.Faces[cut.first];
+    const auto j=cut.second;
+    const auto a=f[j], b=f[(j+1)%4], c=f[(j+2)%4], d=f[(j+3)%4];
+    const auto x=mid.at(Edge(a,b)), y=mid.at(Edge(c,d));
+    if (!segments.insert(Edge(x,y)).second)
+      throw std::runtime_error("Loop cut cannot cross duplicate faces");
+    out.Faces[cut.first]={a,x,y,d};
+    out.Faces.push_back({x,b,c,y});
+    CheckCutQuad(out,out.Faces[cut.first]);
+    CheckCutQuad(out,out.Faces.back());
+    if (!source.FaceMaterials.empty()) out.FaceMaterials.push_back(source.FaceMaterials[cut.first]);
+    result.Lines.emplace_back(Point(out,x),Point(out,y));
+  }
+  out.Seams.clear();
+  for (auto seam:source.Seams) {
+    const auto it=mid.find(seam);
+    if (it==mid.end()) out.Seams.push_back(seam);
+    else {
+      out.Seams.push_back(Edge(uint32_t(seam>>32),it->second));
+      out.Seams.push_back(Edge(it->second,uint32_t(seam)));
+    }
+  }
+  Check(out);
+  const auto topology=out.Faces;
+  Triangulate(out);
+  if (out.Faces!=topology) throw std::runtime_error("Loop cut would remove polygon corners");
+  return result;
+}
 inline void Replicate(StudioMesh &m, const StudioModifier &mod) {
   StudioMesh result = m;
   int copies = mod.Type == StudioModifier::Mirror ? 2 : mod.Count;

@@ -399,6 +399,86 @@ int main() {
         std::cout << "PASS: proportional move, single undo/redo, mode " << mode << '\n';
     }
     {
+        const char* path="tests/loop-roundtrip.lunoryx";
+        InitializeStudio();
+        g_Objects={GameObject("Loop cut")};
+        auto &object=g_Objects[0];
+        object.Selected=true;
+        object.Materials.resize(2);
+        g_SelectedObjectIndex=0;
+        g_Modeling=ModelingState();
+        g_Modeling.Edit=true;
+        g_Modeling.Mode=1;
+        g_Modeling.Object=object.Id;
+        StudioMesh surface;
+        surface.Positions={0,0,0, 1,0,0, 2,0,0, 0,1,0, 1,1,0, 2,1,0};
+        surface.Faces={{0,1,4,3},{1,2,5,4}};
+        surface.FaceMaterials={1,0};
+        surface.UV={0,0, .5f,0, 1,0, 0,1, .5f,1, 1,1};
+        surface.Seams={Model::Edge(1,4)};
+        Model::FillVertexColors(surface,{1},{0,.5f,1});
+        Model::SetEditable(object,surface);
+        g_Modeling.Selected={3}; // sorted edge (1,4)
+        g_ObjectHistory.Clear();
+        const auto before=StudioSceneFingerprint(g_Objects);
+        const float target[3]={1,.5f,0};
+        ImGui::CreateContext();
+        auto &io=ImGui::GetIO();
+        io.IniFilename=nullptr;
+        io.DisplaySize={800,600};
+        io.ConfigInputTrickleEventQueue=false;
+        unsigned char *pixels=nullptr;
+        int w=0,h=0;
+        io.Fonts->GetTexDataAsRGBA32(&pixels,&w,&h);
+        g_Studio.SceneMin={0,0};
+        g_Studio.SceneSize=io.DisplaySize;
+        g_Studio.SceneHovered=true;
+        g_Selection.Tool=0;
+        const bool oldXRay=g_Selection.XRay;
+        g_Selection.XRay=true;
+        auto key=[&](ImGuiKey button) {
+            io.AddKeyEvent(button,true);
+            ImGui::NewFrame();
+            ImGui::Begin("Loop cut viewport");
+            DrawModelSelection(16,0,0,target);
+            ImGui::End();
+            ImGui::EndFrame();
+            io.AddKeyEvent(button,false);
+        };
+        key(ImGuiKey_L);
+        assert(g_Modeling.CutLines.size()==2 && StudioSceneFingerprint(g_Objects)==before);
+        key(ImGuiKey_Escape);
+        assert(g_Modeling.CutLines.empty() && !g_ModelBusy && StudioSceneFingerprint(g_Objects)==before);
+        assert(g_ObjectHistory.States.empty());
+        assert(!g_ObjectHistory.Undo(g_Objects));
+        key(ImGuiKey_L);
+        object.Position[0]=1;
+        key(ImGuiKey_Enter);
+        assert(!g_ModelBusy && g_Modeling.CutLines.empty() && object.Faces==surface.Faces);
+        object.Position[0]=0;
+        key(ImGuiKey_L);
+        key(ImGuiKey_Enter);
+        g_Selection.XRay=oldXRay;
+        ImGui::DestroyContext();
+        assert(g_ModelBusy);
+        g_ModelJob.wait(); PollModelJob();
+        const auto cut=Model::Editable(g_Objects[0]);
+        assert(cut.Faces.size()==4 && cut.Positions.size()==27 && cut.Seams.size()==2);
+        assert(cut.Colors[18]==.5f && cut.Colors[19]==.75f && cut.UV[13]==.5f);
+        assert(g_ObjectHistory.Undo(g_Objects) && StudioSceneFingerprint(g_Objects)==before);
+        assert(!g_ObjectHistory.Undo(g_Objects));
+        assert(g_ObjectHistory.Redo(g_Objects) && g_Objects[0].Faces==cut.Faces);
+        assert(SaveStudioProject(path));
+        g_Objects.clear();
+        assert(LoadStudioProject(path));
+        const auto loaded=Model::Editable(g_Objects[0]);
+        assert(loaded.Faces==cut.Faces && loaded.Seams==cut.Seams && loaded.Positions==cut.Positions &&
+               loaded.UV==cut.UV && loaded.Colors==cut.Colors && loaded.FaceMaterials==cut.FaceMaterials);
+        std::remove(path);
+        g_Modeling=ModelingState();
+        std::cout << "PASS: viewport loop preview, cancel, stale guard, apply, undo/redo and reopen\n";
+    }
+    {
         const char* path="tests/brush-roundtrip.lunoryx";
         const char* glb="tests/brush-roundtrip.glb";
         InitializeStudio();
