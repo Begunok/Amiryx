@@ -82,7 +82,7 @@ def run(editor, testing, negative=False):
         project = source / "probe.lunoryx"
         key = root / "test.key"
         env = dict(os.environ, LUNORYX_AUDIO_NULL="1", LUNORYX_GAME_SMOKE="1",
-                   TEST_TIMEOUT="60")
+                   TEST_TIMEOUT="150")
         for variable in ("LUNORYX_PACKAGE_KEY_FILE", "LUNORYX_CAPTURE_PATH", "AMIRYX_SAVE_ROOT"):
             env.pop(variable, None)
 
@@ -94,6 +94,10 @@ def run(editor, testing, negative=False):
         launch(editor, "--create-example", project)
         doc = json.loads(project.read_text(encoding="utf-8"))
         add_probes(doc)
+        # The renderer has independent native parity coverage. Use a small
+        # window for the fixed-step simulation; hosted Retina runners can
+        # otherwise render too few frames before the gameplay timeout.
+        doc["game"].update(window_mode=0, width=320, height=240)
         if negative:
             doc["objects"][-1]["animation"]["keys"][0]["easing"] = 0
         project.write_text(json.dumps(doc), encoding="utf-8")
@@ -113,7 +117,7 @@ def run(editor, testing, negative=False):
                 shutil.copy2(dll, moved.parent / dll.name)
         launch(moved, "--verify-package")
         if negative:
-            result = subprocess.run([moved], cwd=root, env=dict(env, TEST_TIMEOUT="12"),
+            result = subprocess.run([moved], cwd=root, env=dict(env, TEST_TIMEOUT="45"),
                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                     timeout=60)
             if result.returncode != 1 or b"Packed easing mismatch: curve 9, frame 15" not in result.stdout:
@@ -121,7 +125,7 @@ def run(editor, testing, negative=False):
                 raise RuntimeError("The negative control did not detect the expected curve mismatch")
             print("PASS: linear substitution for sine rejected at frame 15")
             return
-        launch(moved, timeout=180)
+        launch(moved, timeout=175)
         print("PASS: relocated player sampled ten curves at start, 25%, 50%, 75% and after end")
 
 
