@@ -156,7 +156,7 @@ static void RenderGeometryNodes() {
                                ? "Committed"
                                : "Draft: press Preview to save changes");
     if (!g_NodeError.empty())
-      ImGui::TextColored(ImVec4(1, .5f, .35f, 1), "%s", g_NodeError.c_str());
+      ImGui::TextColored(EditorTheme::Error(), "%s", g_NodeError.c_str());
     ImGui::TextUnformatted(
         "Drag node headers. Click an output pin, then an input pin to connect. "
         "MMB pans. One geometry input per node.");
@@ -175,11 +175,11 @@ static void RenderGeometryNodes() {
     for (float x = std::fmod(g_NodePan.x, 24.f); x < avail.x; x += 24)
       draw->AddLine(ImVec2(origin.x + x, origin.y),
                     ImVec2(origin.x + x, origin.y + avail.y),
-                    IM_COL32(34, 45, 61, 255));
+                    ImGui::GetColorU32(ImGuiCol_Border,.46f));
     for (float y = std::fmod(g_NodePan.y, 24.f); y < avail.y; y += 24)
       draw->AddLine(ImVec2(origin.x, origin.y + y),
                     ImVec2(origin.x + avail.x, origin.y + y),
-                    IM_COL32(34, 45, 61, 255));
+                    ImGui::GetColorU32(ImGuiCol_Border,.46f));
     auto position = [&](const StudioGeometryNode &n) {
       return ImVec2(origin.x + g_NodePan.x + n.X, origin.y + g_NodePan.y + n.Y);
     };
@@ -193,21 +193,21 @@ static void RenderGeometryNodes() {
             b.y += 20;
             draw->AddBezierCubic(a, ImVec2(a.x + 60, a.y),
                                  ImVec2(b.x - 60, b.y), b,
-                                 IM_COL32(75, 205, 220, 255), 2);
+                                 ImGui::GetColorU32(ImGuiCol_TextLink), 2);
           }
       }
     for (auto &n : g_NodeDraft) {
       ImGui::PushID(int(n.Id));
       auto p = position(n);
       draw->AddRectFilled(p, ImVec2(p.x + 190, p.y + 145),
-                          IM_COL32(19, 28, 42, 255), 5);
+                          ImGui::GetColorU32(ImGuiCol_PopupBg), 5);
       draw->AddRectFilled(p, ImVec2(p.x + 190, p.y + 27),
                           n.Type == StudioGeometryNode::Output
-                              ? IM_COL32(79, 66, 111, 255)
-                              : IM_COL32(26, 82, 95, 255),
+                              ? ImGui::GetColorU32(ImGuiCol_HeaderActive)
+                              : ImGui::GetColorU32(ImGuiCol_Header),
                           5);
       draw->AddRect(p, ImVec2(p.x + 190, p.y + 145),
-                    IM_COL32(62, 106, 123, 255), 5);
+                    ImGui::GetColorU32(ImGuiCol_Border), 5);
       ImGui::SetCursorScreenPos(ImVec2(p.x + 10, p.y + 3));
       ImGui::InvisibleButton("Move node", ImVec2(170, 24));
       if (ImGui::IsItemClicked())
@@ -216,7 +216,7 @@ static void RenderGeometryNodes() {
         n.X = std::max(-16000.f, std::min(16000.f, n.X + io.MouseDelta.x));
         n.Y = std::max(-16000.f, std::min(16000.f, n.Y + io.MouseDelta.y));
       }
-      draw->AddText(ImVec2(p.x + 12, p.y + 6), IM_COL32(225, 240, 245, 255),
+      draw->AddText(ImVec2(p.x + 12, p.y + 6), ImGui::GetColorU32(ImGuiCol_Text),
                     GeometryNodes::Name(n.Type));
       ImGui::SetCursorScreenPos(ImVec2(p.x + 10, p.y + 35));
       ImGui::BeginGroup();
@@ -246,7 +246,7 @@ static void RenderGeometryNodes() {
       ImGui::EndGroup();
       if (n.Type > StudioGeometryNode::Cylinder) {
         draw->AddCircleFilled(ImVec2(p.x, p.y + 20), 6,
-                              IM_COL32(80, 208, 220, 255));
+                              ImGui::GetColorU32(ImGuiCol_TextLink));
         ImGui::SetCursorScreenPos(ImVec2(p.x - 8, p.y + 12));
         ImGui::InvisibleButton("Geometry input", ImVec2(16, 16));
         if (ImGui::IsItemClicked() && g_NodeLink && g_NodeLink != n.Id) {
@@ -258,8 +258,8 @@ static void RenderGeometryNodes() {
       }
       if (n.Type != StudioGeometryNode::Output) {
         draw->AddCircleFilled(ImVec2(p.x + 190, p.y + 20), 6,
-                              g_NodeLink == n.Id ? IM_COL32(255, 190, 80, 255)
-                                                 : IM_COL32(80, 208, 220, 255));
+                              g_NodeLink == n.Id ? ImGui::GetColorU32(EditorTheme::Warning())
+                                                 : ImGui::GetColorU32(ImGuiCol_TextLink));
         ImGui::SetCursorScreenPos(ImVec2(p.x + 182, p.y + 12));
         ImGui::InvisibleButton("Geometry output", ImVec2(16, 16));
         if (ImGui::IsItemClicked())
@@ -275,7 +275,7 @@ static void RenderGeometryNodes() {
           p.y += 20;
           draw->AddBezierCubic(p, ImVec2(p.x + 60, p.y),
                                ImVec2(io.MousePos.x - 60, io.MousePos.y),
-                               io.MousePos, IM_COL32(255, 190, 80, 255), 2);
+                               io.MousePos, ImGui::GetColorU32(EditorTheme::Warning()), 2);
         }
     ImGui::SetCursorScreenPos(origin);
     ImGui::Dummy(avail);

@@ -6,6 +6,7 @@
 namespace {
 struct ScriptEditorTab {
     std::unique_ptr<TextEditor> Editor;
+    int Theme=-1;
     std::string Previous;
     char Query[256]={};
     bool FindOpen=false,Recount=false;
@@ -94,6 +95,10 @@ static void RenderCodeEditor(size_t slot) {
         tab.Previous=doc.Code;
     }
     auto& editor=*tab.Editor;
+    if(tab.Theme!=g_Preferences.Theme) {
+        editor.SetPalette(EditorTheme::ScriptPalette());
+        tab.Theme=g_Preferences.Theme;
+    }
     auto& io=ImGui::GetIO();
     const auto queryID=ImGui::GetID("##CodeFind");
     const bool inQuery=tab.FindOpen && ImGui::GetActiveID()==queryID;

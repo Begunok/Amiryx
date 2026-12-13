@@ -75,7 +75,7 @@ static void RenderGameSettings() {
   ImGui::BeginDisabled(g_PhysicsRunning || g_ModelBusy || !keyEntryValid);
   static int result=0;
   if (ImGui::Button("Build standalone game"))result=BuildStudioGame(path)?1:-1;
-  if(result)ImGui::TextColored(result>0?ImVec4(.3f,1,.7f,1):ImVec4(1,.4f,.3f,1),"%s",result>0?"Build complete. Your game is ready.":"Build failed. See Output for the exact error.");
+  if(result)ImGui::TextColored(result>0?EditorTheme::Success():EditorTheme::Error(),"%s",result>0?"Build complete. Your game is ready.":"Build failed. See Output for the exact error.");
   ImGui::EndDisabled();
   ImGui::TextWrapped("One executable includes the scene, imported resources "
                      "and Lua startup script. No compiler is needed.");

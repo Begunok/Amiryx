@@ -52,7 +52,7 @@ static void RenderMaterialTools(GameObject &object) {
                                                       : UiText("Embedded GLB texture","Текстура из GLB"));
       if (!material.Texture.empty() && !AssetExists(material.Texture)) {
         ImGui::PushTextWrapPos(0);
-        ImGui::TextColored(ImVec4(1, .5f, .3f, 1), "%s",
+        ImGui::TextColored(EditorTheme::Warning(), "%s",
                            UiText("Missing texture: choose replacement above","Текстура не найдена. Укажите другой файл выше."));
         ImGui::PopTextWrapPos();
       }

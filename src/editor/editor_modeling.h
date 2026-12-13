@@ -605,7 +605,7 @@ static void RenderModelTools() {
     }
     ImGui::EndDisabled();
     if (g_ModelBusy)
-      ImGui::TextColored(ImVec4(.4f, .9f, .9f, 1), "Computing mesh...");
+      ImGui::TextColored(EditorTheme::Accent(), "Computing mesh...");
   }
 }
 static void DrawModelSelection(float distance, float pitch, float yaw,

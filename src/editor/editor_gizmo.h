@@ -64,6 +64,7 @@ static void RenderEditorSettings() {
       int language=std::max(0,g_Preferences.InterfaceLanguage);
       if(ImGui::Combo(UiText("Language###InterfaceLanguage","Язык###InterfaceLanguage"),&language,languages,2))
         if(!ChooseInterfaceLanguage(language))AppendConsole(UiText("Could not save interface language.\n","Не удалось сохранить язык.\n"));
+      EditorTheme::Picker();
       ImGui::Separator();
     }
     if(g_RenderReport)ImGui::PushItemWidth(145);
@@ -109,26 +110,19 @@ static void RenderEditorSettings() {
     ImGui::Text("Scene draw calls: %zu | Triangles: %zu",g_StudioRenderStats.DrawCalls,g_StudioRenderStats.Triangles);
     ImGui::Text("Culled objects: %zu",g_StudioRenderStats.CulledObjects);
     ImGui::Text("Mesh cache: %.1f MiB | %s",g_StudioRenderStats.CacheBytes/(1024.f*1024.f),g_StudioRenderStats.VBO?"VBO":"compatibility");
-    ImGui::SeparatorText("Editor");
-    ImGui::SliderFloat("Text size",&g_Preferences.FontSize,13,26,"%.0f px");
-    const char *themes[] = {"Dark", "Light"};
-    if (ImGui::Combo("Theme", &g_Preferences.Theme, themes, 2)) {
-      if (g_Preferences.Theme == 0)
-        ImGui::StyleColorsDark();
-      else
-        ImGui::StyleColorsLight();
-    }
+    ImGui::SeparatorText(UiText("Editor","Редактор"));
+    ImGui::SliderFloat(UiText("Text size","Размер текста###Text size"),&g_Preferences.FontSize,13,26,"%.0f px");
     if (ImGui::Checkbox("VSync", &g_Preferences.VSync))
       SDL_GL_SetSwapInterval(g_Preferences.VSync ? 1 : 0);
     ImGui::SliderFloat("Master volume", &g_Preferences.MasterVolume, 0, 1);
     g_Preferences.MoveSnap = g_Studio.Snap;
     g_Preferences.SnapEnabled = g_Studio.TransformSnap;
     g_Preferences.LocalTransform = g_Studio.LocalTransform;
-    if (ImGui::Button("Save settings"))
-      AppendConsole(SaveEditorPreferences() ? "Settings saved.\n"
-                                            : "Settings could not be saved.\n");
+    if (ImGui::Button(UiText("Save settings","Сохранить настройки###Save settings")))
+      AppendConsole(SaveEditorPreferences() ? UiText("Settings saved.\n","Настройки сохранены.\n")
+                                            : UiText("Settings could not be saved.\n","Не удалось сохранить настройки.\n"));
     ImGui::SameLine();
-    if (ImGui::Button("Reset settings")) {
+    if (ImGui::Button(UiText("Reset settings","Сбросить настройки###Reset settings"))) {
       g_Preferences = EditorPreferences();
       g_Preferences.ShowSettings = true;
       g_Studio.Snap = .5f;
@@ -136,7 +130,6 @@ static void RenderEditorSettings() {
       g_Studio.LocalTransform = false;
       g_ShowGrid = g_ShowAxes = true;
       SDL_GL_SetSwapInterval(1);
-      ImGui::StyleColorsDark();
     }
     if(g_RenderReport)ImGui::PopItemWidth();
   }

@@ -157,6 +157,7 @@ static void AppendConsole(const std::string& msg) {
 }
 
 #include "src/editor/editor_preferences.h"
+#include "src/editor/editor_theme.h"
 static StudioHistory g_ObjectHistory;
 
 static void ClearConsole() {
@@ -1112,7 +1113,8 @@ int main(int argc, char* argv[]) {
         glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,logoWidth,logoHeight,0,GL_RGBA,GL_UNSIGNED_BYTE,logo);glBindTexture(GL_TEXTURE_2D,0);stbi_image_free(logo);
     }
     if(logo&&g_PlayerMode)stbi_image_free(logo);
-    if(!g_PlayerMode){char* preferenceDirectory=SDL_GetPrefPath("Lunoryx","Studio-v02");if(preferenceDirectory){g_PreferencesPath=std::string(preferenceDirectory)+"settings.json";SDL_free(preferenceDirectory);}LoadEditorPreferences();SDL_GL_SetSwapInterval(g_Preferences.VSync?1:0);if(g_Preferences.Theme==1)ImGui::StyleColorsLight();}
+    if(!g_PlayerMode){char* preferenceDirectory=SDL_GetPrefPath("Lunoryx","Studio-v02");if(preferenceDirectory){g_PreferencesPath=std::string(preferenceDirectory)+"settings.json";SDL_free(preferenceDirectory);}LoadEditorPreferences();SDL_GL_SetSwapInterval(g_Preferences.VSync?1:0);}
+    int appliedTheme=-1;
     InitializeStudio();
     g_Studio.Snap=g_Preferences.MoveSnap;g_Studio.TransformSnap=g_Preferences.SnapEnabled;g_Studio.LocalTransform=g_Preferences.LocalTransform;
     InitLuaState();
@@ -1298,6 +1300,10 @@ int main(int argc, char* argv[]) {
             UpdateGameplay();if(g_TriggerBudgetExceeded){g_SimulationRunning=false;g_DebugPaused=true;g_LastLuaError="Trigger/actor pair budget exceeded; simulation paused before dropping events";AppendConsole(g_LastLuaError+"\n");}DispatchGameEvents(runtimeStepping);
         }
 
+        if(!g_PlayerMode && appliedTheme!=g_Preferences.Theme) {
+            EditorTheme::Apply();
+            appliedTheme=g_Preferences.Theme;
+        }
         UpdateStudioFont(window);
         ImGui_ImplOpenGL3_NewFrame();
         ImGui_ImplSDL2_NewFrame();
@@ -1320,10 +1326,7 @@ int main(int argc, char* argv[]) {
         window_flags_dock |= ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove;
         window_flags_dock |= ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoNavFocus | ImGuiWindowFlags_NoBackground;
         const bool compact=TestEnvironment("AMIRYX_PLAIN_FRAME")==nullptr;
-        if(compact) {
-            chrome.update();
-            ImGui::PushStyleColor(ImGuiCol_MenuBarBg,ImVec4(.065f,.071f,.086f,1.f));
-        }
+        if(compact)chrome.update();
 
 
         ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
@@ -1387,9 +1390,7 @@ int main(int argc, char* argv[]) {
                     chrome.dragZone(int(ImGui::GetFrameHeight()),int(ImGui::GetCursorPosX()+10),int(controlsX-5));
                     ImGui::SetCursorPosX(std::max(controlsX,ImGui::GetCursorPosX()));
                     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing,ImVec2(2,0));
-                    ImGui::PushStyleColor(ImGuiCol_Button,ImVec4(.065f,.071f,.086f,1.f));
-                    ImGui::PushStyleColor(ImGuiCol_ButtonHovered,ImVec4(.16f,.18f,.22f,1.f));
-                    ImGui::PushStyleColor(ImGuiCol_ButtonActive,ImVec4(.22f,.24f,.28f,1.f));
+                    ImGui::PushStyleColor(ImGuiCol_Button,ImGui::GetStyleColorVec4(ImGuiCol_MenuBarBg));
                     auto control=[&](const char* id,const char* tooltip,int kind) {
                         const bool pressed=ImGui::Button(id,ImVec2(buttonWidth,0));
                         if(ImGui::IsItemHovered())ImGui::SetTooltip("%s",tooltip);
@@ -1416,9 +1417,9 @@ int main(int argc, char* argv[]) {
                     if(control("##MaximizeRestore",maximized?UiText("Restore","Восстановить"):UiText("Maximize","Развернуть"),maximized?2:1)) {
                         if(maximized)SDL_RestoreWindow(window);else SDL_MaximizeWindow(window);
                     }
-                    ImGui::PushStyleColor(ImGuiCol_ButtonHovered,ImVec4(.73f,.16f,.21f,1.f));
+                    ImGui::PushStyleColor(ImGuiCol_ButtonHovered,EditorTheme::Color(0xa32b40,0xa32b40,0xffbec5));
                     if(control("##Close",UiText("Close","Закрыть"),3))RequestProjectAction(1);
-                    ImGui::PopStyleColor(4);
+                    ImGui::PopStyleColor(2);
                     ImGui::PopStyleVar();
                 }
             } else {
@@ -1432,7 +1433,6 @@ int main(int argc, char* argv[]) {
             ImGui::EndMenuBar();
         }
         ImGui::End();
-        if(compact)ImGui::PopStyleColor();
 
         PollExportGLB();bool wasModelBusy=g_ModelBusy;PollModelJob();if(wasModelBusy&&!g_ModelBusy)historyPending=true;
         RenderProjectDialogs();if(g_ExitRequested)done=true;
@@ -1445,7 +1445,7 @@ int main(int argc, char* argv[]) {
             const ImVec2 origin=viewport->Pos, extent=viewport->Size;
             ImGui::GetForegroundDrawList()->AddRect(
                 ImVec2(origin.x+.5f,origin.y+.5f),ImVec2(origin.x+extent.x-.5f,origin.y+extent.y-.5f),
-                IM_COL32(105,115,137,165),12.f);
+                ImGui::GetColorU32(ImGuiCol_Border),12.f);
         }
 
         if(historyPending&&!g_PhysicsRunning&&!g_AnimationPreview&&!ImGui::IsAnyItemActive()&&!ImGuizmo::IsUsing()&&!ImGui::IsMouseDown(ImGuiMouseButton_Left)){g_ObjectHistory.Capture(g_Objects);shownDirty=ProjectDirty();historyPending=false;}

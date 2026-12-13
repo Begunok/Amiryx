@@ -601,7 +601,7 @@ static void DrawGuideText(const char* text) {
       if(line.compare(0,3,"```")==0){code=!code;ImGui::Spacing();continue;}
       if(line.empty()){ImGui::Spacing();continue;}
       if(line.compare(0,4,"### ")==0){ImGui::Spacing();ImGui::SeparatorText(line.c_str()+4);}
-      else if(code){ImGui::PushStyleColor(ImGuiCol_Text,ImVec4(.65f,.9f,.82f,1));ImGui::TextUnformatted(line.c_str());ImGui::PopStyleColor();}
+      else if(code){ImGui::PushStyleColor(ImGuiCol_Text,EditorTheme::Accent());ImGui::TextUnformatted(line.c_str());ImGui::PopStyleColor();}
       else if(line.compare(0,2,"- ")==0){ImGui::Bullet();ImGui::SameLine();ImGui::TextWrapped("%s",line.c_str()+2);}
       else ImGui::TextWrapped("%s",line.c_str());
     }
@@ -610,7 +610,7 @@ static void RenderDocs() {
     if(!g_Studio.ShowDocs)return;
     ImGui::SetNextWindowSize(ImVec2(980,640),ImGuiCond_FirstUseEver);
     if(ImGui::Begin("API Docs",&g_Studio.ShowDocs)) {
-        ImGui::TextColored(ImVec4(.4f,.88f,.84f,1),"AMIRYX  /  CREATOR HANDBOOK");
+        ImGui::TextColored(EditorTheme::Accent(),"AMIRYX  /  CREATOR HANDBOOK");
         ImGui::SameLine();ImGui::TextDisabled("%s",LUNORYX_VERSION);
         const char* languages[]={"English","Русский"};ImGui::SetNextItemWidth(145);ImGui::Combo("Language",&g_Preferences.DocsLanguage,languages,2);
         static int topic=0;static char search[128]="";static bool reference=false;
@@ -622,7 +622,7 @@ static void RenderDocs() {
           if(search[0]&&!std::strstr(title,search)&&!std::strstr(body,search))continue;
           ImGui::PushID(i);if(ImGui::Selectable(title,topic==i))topic=i;ImGui::PopID();
         }ImGui::EndChild();ImGui::SameLine();ImGui::BeginChild("Guide",ImVec2(0,0),true);
-        ImGui::TextColored(ImVec4(.4f,.88f,.84f,1),"%s",reference?kApiTopics[topic].Title:kStudioGuide[topic].Title[language]);ImGui::Separator();
+        ImGui::TextColored(EditorTheme::Accent(),"%s",reference?kApiTopics[topic].Title:kStudioGuide[topic].Title[language]);ImGui::Separator();
         DrawGuideText(reference?kApiTopics[topic].Text:kStudioGuide[topic].Body[language]);ImGui::EndChild();
     }ImGui::End();
 }

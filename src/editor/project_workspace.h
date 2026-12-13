@@ -162,6 +162,15 @@ static void RenderProjectLauncher(float topBar){
     if(ImGui::Button("Русский",ImVec2(120,0)))selectLanguage(1);
     ImGui::EndChild();ImGui::End();return;
   }
+  const float headerHeight=ImGui::GetItemRectSize().y;
+  const float pickerWidth=ImGui::GetFontSize()*8.f;
+  const float pickerSpace=pickerWidth+ImGui::CalcTextSize(UiText("Theme","Тема")).x+ImGui::GetStyle().ItemInnerSpacing.x;
+  if(ImGui::GetItemRectMax().x+pickerSpace+20.f<ImGui::GetWindowPos().x+cardWidth) {
+    ImGui::SameLine(ImGui::GetCursorPosX()+ImGui::GetContentRegionAvail().x-pickerSpace);
+    ImGui::SetCursorPosY(ImGui::GetCursorPosY()+std::max(0.f,(headerHeight-ImGui::GetFrameHeight())*.5f));
+    ImGui::SetNextItemWidth(pickerWidth);
+    EditorTheme::Picker();
+  }
   ImGui::SeparatorText(UiText("Create a project","Создать проект"));
   static char name[129]="My Project",folder[ProjectLibrary::MaxPath]="";
   ImGui::InputText(UiText("Name###ProjectName","Имя###ProjectName"),name,sizeof(name));
@@ -229,8 +238,10 @@ static void RenderProjectLauncher(float topBar){
   if(ImGui::Button(UiText("Reconnect","Перепривязать")))editList(2);
   ImGui::SameLine();
   if(ImGui::Button(UiText("Move files...","Перенести файлы...")))editList(3);
-  ImGui::SameLine();
-  if(ImGui::Button(UiText("Remove from list","Убрать из списка")))editList(4);
+  const char* removeLabel=UiText("Remove from list","Убрать из списка");
+  const float required=ImGui::GetStyle().ItemSpacing.x+2*ImGui::GetStyle().FramePadding.x+ImGui::CalcTextSize(removeLabel).x;
+  if(ImGui::GetItemRectMax().x+required<=ImGui::GetCursorScreenPos().x+ImGui::GetContentRegionAvail().x)ImGui::SameLine();
+  if(ImGui::Button(removeLabel))editList(4);
   ImGui::EndDisabled();
   ImGui::SetNextWindowSize(ImVec2(620,0),ImGuiCond_Appearing);
   if(ImGui::BeginPopupModal("##project-library",nullptr,ImGuiWindowFlags_AlwaysAutoResize)) {

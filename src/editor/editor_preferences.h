@@ -1,12 +1,14 @@
 #pragma once
 #include <fstream>
+// Retain the numeric IDs stored by releases with just Dark and Light.
+namespace EditorTheme { enum Id { Graphite=0, Light=1, Amiryx=2 }; }
 struct EditorPreferences {
   float OrbitSensitivity = .4f, PanSensitivity = .02f, ZoomSensitivity = .8f,
         Fov = 45, FarClip = 50000, GridStep = 1, RotationSnap = 15,
         ScaleSnap = .1f, MasterVolume = .8f, MoveSnap = .5f;
   bool AdaptiveGrid = true, ShowSettings = false, VSync = true,
        SnapEnabled = false, LocalTransform = false;
-  int Theme = 0, RenderQuality = 2;
+  int Theme = EditorTheme::Amiryx, RenderQuality = 2;
   int ViewportShading=3;
   bool FreeFly=true;
   float FlySpeed=5;
@@ -106,9 +108,11 @@ static void LoadEditorPreferences() {
     p.RenderScale=number("render_scale",p.RenderScale,.5f,1.f);
     p.Exposure=number("exposure",p.Exposure,.5f,2.f);
     p.CachedRenderer=j.value("cached_renderer",true);
-    p.Theme = j.value("theme", 0);
-    if (p.Theme < 0 || p.Theme > 1)
-      throw std::runtime_error("Invalid theme");
+    p.Theme=EditorTheme::Amiryx;
+    if(j.contains("theme") && j["theme"].is_number_integer()) {
+      const auto theme=j["theme"].get<uint64_t>();
+      if(theme<=EditorTheme::Amiryx)p.Theme=int(theme);
+    }
     bool grid = j.value("grid", true), axes = j.value("axes", true);
     p.RecoverySeconds=int(number("recovery_seconds",5,1,60));
     g_Preferences = p;
