@@ -352,10 +352,13 @@ jobs:
         include:
           - runner: macos-15
             architecture: arm64
+            timeout_minutes: 35
           - runner: macos-15-intel
             architecture: x86_64
+            # Homebrew can build dependencies from source when Intel bottles are unavailable.
+            timeout_minutes: 90
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 35
+    timeout-minutes: ${{ matrix.timeout_minutes }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       - name: Install native dependencies
