@@ -869,7 +869,7 @@
     {
       "id": "P1-ANIM-04",
       "phase": "P1",
-      "status": "partial",
+      "status": "fixed",
       "title": {
         "ru": "Кривые easing",
         "en": "Easing curves"
@@ -898,7 +898,7 @@
           "tools/test_packed_easing.py"
         ],
         "validation": "docs/validation/v1.4.0-easing.md",
-        "native_ci": "pending"
+        "native_ci": "passed: 2585c5934d4ef67643a27ac72493f1011da7cbf1 / 49129851795"
       }
     },
     {
