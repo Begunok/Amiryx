@@ -2,25 +2,41 @@
 static std::set<uint32_t> g_UVSelection;
 static uint64_t g_UVObject = 0;
 static bool g_ReportUV=false;
+// Keep the original field ID even when the caption moves above a narrow input.
+static const char* StudioPropertyField(const char* english,const char* russian) {
+  const char* label=UiText(english,russian);
+  const char* id=std::strstr(russian,"###");
+  if(!id)return label;
+  const char* end=label==russian?id:nullptr;
+  const float space=ImGui::GetContentRegionAvail().x-ImGui::GetStyle().ItemInnerSpacing.x;
+  const float room=space-ImGui::CalcTextSize(label,end).x;
+  if(room<9*ImGui::GetFontSize()) {
+    ImGui::TextUnformatted(label,end);
+    ImGui::SetNextItemWidth(-1);
+    return id;
+  }
+  ImGui::SetNextItemWidth(std::min(room,ImGui::CalcItemWidth()));
+  return label;
+}
 static void RenderMaterialTools(GameObject &object) {
-  if (ImGui::CollapsingHeader("Materials / Texture")) {
+  if (ImGui::CollapsingHeader(UiText("Materials / Texture","Материал и текстура###Materials / Texture"))) {
     static int slot = 0;
     static char path[512] = "";
-    if (ImGui::Button("Add material slot") && object.Materials.size() < 64) {
+    if (ImGui::Button(UiText("Add material slot","Добавить материал###Add material slot")) && object.Materials.size() < 64) {
       object.Materials.push_back(StudioMaterial());
       object.Color[0] = object.Color[1] = object.Color[2] = 1;
       slot = int(object.Materials.size()) - 1;
     }
     if (!object.Materials.empty()) {
       slot = std::max(0, std::min(slot, int(object.Materials.size()) - 1));
-      ImGui::SliderInt("Material slot", &slot, 0,
+      ImGui::SliderInt(StudioPropertyField("Material slot","Материал###Material slot"), &slot, 0,
                        int(object.Materials.size()) - 1);
       auto &material = object.Materials[size_t(slot)];
-      ImGui::ColorEdit3("Material color", material.Color);
-      ImGui::SliderFloat("Material metallic", &material.Metallic, 0, 1);
-      ImGui::SliderFloat("Material roughness", &material.Roughness, 0, 1);
-      ImGui::InputText("PNG / JPEG path", path, sizeof(path));
-      if (ImGui::Button("Load texture") && path[0]) {
+      ImGui::ColorEdit3(StudioPropertyField("Material color","Цвет###Material color"), material.Color);
+      ImGui::SliderFloat(StudioPropertyField("Material metallic","Металличность###Material metallic"), &material.Metallic, 0, 1);
+      ImGui::SliderFloat(StudioPropertyField("Material roughness","Шероховатость###Material roughness"), &material.Roughness, 0, 1);
+      ImGui::InputText(StudioPropertyField("PNG / JPEG path","Путь к PNG / JPEG###PNG / JPEG path"), path, sizeof(path));
+      if (ImGui::Button(UiText("Load texture","Загрузить текстуру###Load texture")) && path[0]) {
         try {
           StudioMaterial candidate = material;
           candidate.Texture = AbsoluteAssetPath(path);
@@ -33,11 +49,14 @@ static void RenderMaterialTools(GameObject &object) {
         }
       }
       ImGui::TextWrapped("%s", material.Image.empty() ? material.Texture.c_str()
-                                                      : "Embedded GLB texture");
-      if (!material.Texture.empty() && !AssetExists(material.Texture))
-        ImGui::TextColored(ImVec4(1, .5f, .3f, 1),
-                           "Missing texture: choose replacement above");
-      if (ImGui::Button("Assign to selected faces") && g_Modeling.Mode == 2 &&
+                                                      : UiText("Embedded GLB texture","Текстура из GLB"));
+      if (!material.Texture.empty() && !AssetExists(material.Texture)) {
+        ImGui::PushTextWrapPos(0);
+        ImGui::TextColored(ImVec4(1, .5f, .3f, 1), "%s",
+                           UiText("Missing texture: choose replacement above","Текстура не найдена. Укажите другой файл выше."));
+        ImGui::PopTextWrapPos();
+      }
+      if (ImGui::Button(UiText("Assign to selected faces","Назначить граням###Assign to selected faces")) && g_Modeling.Mode == 2 &&
           !g_Modeling.Selected.empty()) {
         try {
           auto mesh = Model::Editable(object);
@@ -51,12 +70,12 @@ static void RenderMaterialTools(GameObject &object) {
           AppendConsole(e.what());
         }
       }
-      if (ImGui::Button("Remove texture")) {
+      if (ImGui::Button(UiText("Remove texture","Убрать текстуру###Remove texture"))) {
         material.Texture.clear();
         material.Image.clear();
       }
     }
-    if (ImGui::Button("Open UV editor"))
+    if (ImGui::Button(UiText("Open UV editor","Открыть UV-редактор###Open UV editor")))
       g_ShowUV = true;
   }
 }

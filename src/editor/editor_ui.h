@@ -85,15 +85,16 @@ static void StudioWindowMenu() {
         ImGui::MenuItem(UiText("GUI Designer","Редактор интерфейса"),nullptr,&g_ShowGUI);
         ImGui::MenuItem(UiText("Animation","Анимация"),nullptr,&g_ShowAnimation);
         ImGui::MenuItem(UiText("Debugger","Отладчик"),nullptr,&g_ShowDebug);
-        ImGui::MenuItem(UiText("Explorer","Проводник"),nullptr,&g_Studio.ShowExplorer);
-        ImGui::MenuItem(UiText("Properties","Свойства"),nullptr,&g_Studio.ShowProperties);
+        ImGui::MenuItem(UiText("Explorer","Объекты###Explorer"),nullptr,&g_Studio.ShowExplorer);
+        ImGui::MenuItem(UiText("Properties","Свойства###Properties"),nullptr,&g_Studio.ShowProperties);
         ImGui::MenuItem(UiText("Tools","Инструменты"),nullptr,&g_Studio.ShowTools);
-        ImGui::MenuItem(UiText("Output","Вывод"),nullptr,&g_Studio.ShowOutput);
+        ImGui::MenuItem(UiText("Output","Вывод###Output"),nullptr,&g_Studio.ShowOutput);
         ImGui::MenuItem(UiText("API Docs","Документация API"),nullptr,&g_Studio.ShowDocs);
         if(ImGui::MenuItem(UiText("Reset Layout","Сбросить расположение")))g_Studio.ResetLayout=true;
         ImGui::EndMenu();
     }
 }
+static void StepSceneHistory(bool redo);
 static void StudioMenu(bool compact=false) {
     if(ImGui::MenuItem(UiText("Projects","Проекты")))RequestProjectAction(5);
     if(ImGui::MenuItem(UiText("Save project","Сохранить проект"),"Ctrl+S"))SaveCurrentProject();
@@ -105,8 +106,8 @@ static void StudioMenu(bool compact=false) {
     }
     if(ImGui::BeginMenu(UiText("Edit","Правка###Edit"))) {
         ImGui::BeginDisabled(g_PhysicsRunning);
-        if(ImGui::MenuItem(UiText("Undo scene edit","Отменить правку сцены"),"Ctrl+Z")){if(g_ObjectHistory.Undo(g_Objects)){g_SelectedObjectIndex=-1;g_SimulationRunning=false;}}
-        if(ImGui::MenuItem(UiText("Redo scene edit","Повторить правку сцены"),"Ctrl+Y")){if(g_ObjectHistory.Redo(g_Objects)){g_SelectedObjectIndex=-1;g_SimulationRunning=false;}}
+        if(ImGui::MenuItem(UiText("Undo scene edit","Отменить правку сцены"),"Ctrl+Z"))StepSceneHistory(false);
+        if(ImGui::MenuItem(UiText("Redo scene edit","Повторить правку сцены"),"Ctrl+Y"))StepSceneHistory(true);
         ImGui::EndDisabled();ImGui::EndMenu();
     }
     if(ImGui::MenuItem(UiText("Nodes","Узлы")))g_ShowNodes=true;
@@ -198,27 +199,69 @@ static void RenderWorkspace(float distance,float pitch,float yaw,const float tar
     g_Studio.WasFullscreen=g_Studio.FullscreenCode;
     g_Studio.SceneActive=false;g_Studio.BrushHit=false;
     ImGui::SetNextWindowBgAlpha(1.0f);
-    if(ImGui::Begin("Workspace",nullptr,flags)) {
-        if(ImGui::Button("+ Script")) { NewScript(); }
-        ImGui::SameLine();
-        if(ImGui::Button(g_Studio.FullscreenCode?"Restore (F11)":"Full Screen (F11)")){g_Studio.FullscreenCode=!g_Studio.FullscreenCode;if(g_Studio.FullscreenCode)g_Studio.RequestDocument=g_Studio.ActiveScript;}
-        ImGui::SameLine();if(ImGui::Button("API Reference")){g_Studio.ShowDocs=true;g_Studio.FullscreenCode=false;}
+    // Keep the original English ImGui IDs, including the dock target and tab.
+    if(ImGui::Begin(UiText("Workspace","Рабочая область###Workspace"),nullptr,flags)) {
+        // Avoid clipping longer labels when a side panel narrows the scene.
+        const auto next=[right=ImGui::GetCursorScreenPos().x+ImGui::GetContentRegionAvail().x](float width){
+            if(ImGui::GetItemRectMax().x+ImGui::GetStyle().ItemSpacing.x+width<=right)ImGui::SameLine();
+        };
+        const auto nextLabel=[&](const char* label,bool toggle){
+            const auto& style=ImGui::GetStyle();
+            const float extra=toggle?ImGui::GetFrameHeight()+style.ItemInnerSpacing.x:2*style.FramePadding.x;
+            next(ImGui::CalcTextSize(label,nullptr,true).x+extra);
+        };
+        if(ImGui::Button(UiText("+ Script","+ Скрипт###+ Script"))) { NewScript(); }
+        const auto fullscreen=g_Studio.FullscreenCode
+            ? UiText("Restore (F11)","Вернуть (F11)###Restore (F11)")
+            : UiText("Full Screen (F11)","Во весь экран (F11)###Full Screen (F11)");
+        nextLabel(fullscreen,false);
+        if(ImGui::Button(fullscreen)){g_Studio.FullscreenCode=!g_Studio.FullscreenCode;if(g_Studio.FullscreenCode)g_Studio.RequestDocument=g_Studio.ActiveScript;}
+        const auto reference=UiText("API Reference","Справка по API###API Reference");
+        nextLabel(reference,false);
+        if(ImGui::Button(reference)){g_Studio.ShowDocs=true;g_Studio.FullscreenCode=false;}
         if(ImGui::BeginTabBar("StudioDocuments",ImGuiTabBarFlags_Reorderable|ImGuiTabBarFlags_FittingPolicyScroll)) {
             ImGuiTabItemFlags sceneFlags=g_Studio.RequestDocument==-2?ImGuiTabItemFlags_SetSelected:0;
-            if(ImGui::BeginTabItem("Scene",nullptr,sceneFlags)) {
+            if(ImGui::BeginTabItem(UiText("Scene","Сцена###Scene"),nullptr,sceneFlags)) {
                 if(g_Studio.RequestDocument==-2)g_Studio.RequestDocument=-1;
                 ImGui::BeginDisabled(g_PhysicsRunning||g_ModelBusy||g_AnimationPreview);
-                if(ImGui::Button(g_Modeling.Edit?"Edit Mode (Tab)":"Object Mode (Tab)"))ToggleModelEdit();
-                if(g_Modeling.Edit){ImGui::SameLine();const char* elements[]={"Vertex (1)","Edge (2)","Face (3)"};ImGui::SetNextItemWidth(130);if(ImGui::Combo("##elements",&g_Modeling.Mode,elements,3))g_Modeling.Selected.clear();}
-                ImGui::SameLine();const char* selectors[]={"Click","Box (B)","Circle (C)"};ImGui::SetNextItemWidth(125);ImGui::Combo("##selection",&g_Selection.Tool,selectors,3);
-                if(g_Modeling.Edit){ImGui::SameLine();ImGui::Checkbox("X-ray",&g_Selection.XRay);}ImGui::EndDisabled();
-                ImGui::SameLine();ImGui::Checkbox("Free Fly",&g_Preferences.FreeFly);
-                const char* shading[]={"Wireframe","Solid","Material PBR","Rendered PBR"};ImGui::SetNextItemWidth(160);ImGui::Combo("View shading",&g_Preferences.ViewportShading,shading,4);
-                const char* modes[]={"Select (Q)","Move (W)","Rotate (E)","Scale (R)"};
-                for(int mode=0;mode<4;++mode){if(mode)ImGui::SameLine();if(ImGui::RadioButton(modes[mode],g_Studio.TransformMode==mode)){g_Studio.TransformMode=mode;g_Studio.SculptEnabled=false;}}
-                ImGui::SameLine();ImGui::Checkbox("Local",&g_Studio.LocalTransform);ImGui::SameLine();ImGui::Checkbox("Snap",&g_Studio.TransformSnap);
+                const auto modeLabel=g_Modeling.Edit
+                    ? UiText("Edit Mode (Tab)","Правка (Tab)###Edit Mode (Tab)")
+                    : UiText("Object Mode (Tab)","Объекты (Tab)###Object Mode (Tab)");
+                if(ImGui::Button(modeLabel))ToggleModelEdit();
+                if(g_Modeling.Edit){
+                    next(130);
+                    const char* elements[]={UiText("Vertex (1)","Вершина (1)###Vertex (1)"),
+                                            UiText("Edge (2)","Ребро (2)###Edge (2)"),
+                                            UiText("Face (3)","Грань (3)###Face (3)")};
+                    ImGui::SetNextItemWidth(130);
+                    if(ImGui::Combo("##elements",&g_Modeling.Mode,elements,3))g_Modeling.Selected.clear();
+                }
+                const char* selectors[]={UiText("Click","Щелчок###Click"),UiText("Box (B)","Рамка (B)###Box (B)"),
+                                         UiText("Circle (C)","Круг (C)###Circle (C)")};
+                next(125);ImGui::SetNextItemWidth(125);ImGui::Combo("##selection",&g_Selection.Tool,selectors,3);
+                const auto toggle=[&](const char* label,bool* value){nextLabel(label,true);ImGui::Checkbox(label,value);};
+                if(g_Modeling.Edit)toggle(UiText("X-ray","Рентген###X-ray"),&g_Selection.XRay);
+                ImGui::EndDisabled();
+                toggle(UiText("Free Fly","Полёт###Free Fly"),&g_Preferences.FreeFly);
+                const char* shading[]={UiText("Wireframe","Каркас###Wireframe"),UiText("Solid","Сплошной###Solid"),
+                                       UiText("Material PBR","Материал PBR###Material PBR"),
+                                       UiText("Rendered PBR","Рендер PBR###Rendered PBR")};
+                ImGui::SetNextItemWidth(160);
+                ImGui::Combo(UiText("View shading","Отображение###View shading"),&g_Preferences.ViewportShading,shading,4);
+                const char* modes[]={UiText("Select (Q)","Выбор (Q)###Select (Q)"),UiText("Move (W)","Перенос (W)###Move (W)"),
+                                     UiText("Rotate (E)","Поворот (E)###Rotate (E)"),UiText("Scale (R)","Масштаб (R)###Scale (R)")};
+                for(int mode=0;mode<4;++mode){if(mode)nextLabel(modes[mode],true);if(ImGui::RadioButton(modes[mode],g_Studio.TransformMode==mode)){g_Studio.TransformMode=mode;g_Studio.SculptEnabled=false;}}
+                toggle(UiText("Local","Локально###Local"),&g_Studio.LocalTransform);
+                toggle(UiText("Snap","Привязка###Snap"),&g_Studio.TransformSnap);
                 ImGui::PushTextWrapPos(0);
-                ImGui::TextDisabled(g_Studio.SculptEnabled?"SCULPT: LMB brush | Shift: invert":(g_Preferences.FreeFly?"RMB + WASD fly | Q/E down/up | Shift fast | B box | C circle | Esc click":"RMB orbit | MMB pan | Wheel zoom | Shift add | Ctrl subtract"));
+                const auto hint=g_Studio.SculptEnabled
+                    ? UiText("SCULPT: LMB brush | Shift: invert","Скульптинг | ЛКМ: кисть | Shift: инверсия")
+                    : g_Preferences.FreeFly
+                        ? UiText("RMB + WASD fly | Q/E down/up | Shift fast | B box | C circle | Esc click",
+                                 "ПКМ + WASD: полёт | Q/E: вниз/вверх | Shift: быстрее | B: рамка | C: круг | Esc: щелчок")
+                        : UiText("RMB orbit | MMB pan | Wheel zoom | Shift add | Ctrl subtract",
+                                 "ПКМ: вращение | СКМ: сдвиг | Колесо: масштаб | Shift: добавить | Ctrl: убрать");
+                ImGui::TextDisabled("%s",hint);
                 ImGui::PopTextWrapPos();
                 g_Studio.SceneMin=ImGui::GetCursorScreenPos();g_Studio.SceneSize=ImGui::GetContentRegionAvail();
                 if(g_Studio.SceneSize.x<1) { g_Studio.SceneSize.x=1; }
@@ -239,9 +282,9 @@ static void RenderWorkspace(float distance,float pitch,float yaw,const float tar
                 char tabLabel[96];std::snprintf(tabLabel,sizeof(tabLabel),"%s###Script%d",doc.Name,int(i));
                 if(ImGui::BeginTabItem(tabLabel,&doc.Open,tabFlags)) {
                     g_Studio.ActiveScript=int(i);if(g_Studio.RequestDocument==int(i))g_Studio.RequestDocument=-1;
-                    if(ImGui::Button("Run (F5)")) { RunStudioScript(i); }
+                    if(ImGui::Button(UiText("Run (F5)","Запустить (F5)###Run (F5)"))) { RunStudioScript(i); }
                     ImGui::SameLine();
-                    ImGui::SetNextItemWidth(200);ImGui::InputText("Name",doc.Name,sizeof(doc.Name));
+                    ImGui::SetNextItemWidth(200);ImGui::InputText(UiText("Name","Имя###Name"),doc.Name,sizeof(doc.Name));
                     RenderCodeEditor(i);
                     ImGui::EndTabItem();
                 }
@@ -252,33 +295,65 @@ static void RenderWorkspace(float distance,float pitch,float yaw,const float tar
     }
     ImGui::End();
 }
+static const char* ExplorerPrimitiveRu(MeshType type) {
+    switch(type) {
+        case MeshType::Pyramid: return "Пирамида";
+        case MeshType::Sphere: return "Сфера";
+        case MeshType::Cylinder: return "Цилиндр";
+        case MeshType::Plane: return "Плоскость";
+        default: return "Куб";
+    }
+}
 static void RenderExplorer() {
     if(!g_Studio.ShowExplorer)return;
-    if(ImGui::Begin("Explorer",&g_Studio.ShowExplorer)) {
-        ImGui::InputTextWithHint("##Search","Filter objects...",g_OutlinerFilter,sizeof(g_OutlinerFilter));
-        if(ImGui::TreeNodeEx("Workspace",ImGuiTreeNodeFlags_DefaultOpen)) {
+    if(ImGui::Begin(UiText("Explorer","Объекты###Explorer"),&g_Studio.ShowExplorer)) {
+        ImGui::SetNextItemWidth(-1);
+        ImGui::InputTextWithHint("##Search",UiText("Filter objects...","Поиск по имени..."),g_OutlinerFilter,sizeof(g_OutlinerFilter));
+        if(ImGui::TreeNodeEx(UiText("Workspace","Сцена###Workspace"),ImGuiTreeNodeFlags_DefaultOpen)) {
             for(size_t i=0;i<g_Objects.size();++i) {
                 auto& o=g_Objects[i];if(g_OutlinerFilter[0]&&o.Name.find(g_OutlinerFilter)==std::string::npos)continue;
                 ImGui::PushID(int(o.Id));
-                char label[256];std::snprintf(label,sizeof(label),"[%s] %s%s",o.Character?"Character":(o.Vertices.empty()?GetMeshTypeName(o.Type):"Mesh"),o.Name.c_str(),o.Visible?"":" (hidden)");
+                // Retain the old row ID (including the original 256-byte limit).
+                // Only the caption changes. Object names are also used by scripts.
+                char key[256],localized[640];
+                const char* type=o.Character?"Character":(o.Vertices.empty()?GetMeshTypeName(o.Type):"Mesh");
+                std::snprintf(key,sizeof(key),"[%s] %s%s",type,o.Name.c_str(),o.Visible?"":" (hidden)");
+                const char* label=key;
+                if(g_Preferences.InterfaceLanguage==1) {
+                    const char* kind=o.Character?"Персонаж":(!o.Vertices.empty()?"Сетка":ExplorerPrimitiveRu(o.Type));
+                    // Keep a final '#' in the name separate from the ID separator.
+                    const char* suffix=!o.Visible?" (скрыт)":(!o.Name.empty()&&o.Name.back()=='#'?" ":"");
+                    std::snprintf(localized,sizeof(localized),"[%s] %s%s###%s",kind,o.Name.c_str(),suffix,key);
+                    label=localized;
+                }
                 if(ImGui::Selectable(label,o.Selected))SelectObject(int(i),ImGui::GetIO().KeyCtrl||ImGui::GetIO().KeyShift);
                 ImGui::PopID();
             }
             ImGui::TreePop();
         }
-        if(ImGui::TreeNodeEx("Scripts",ImGuiTreeNodeFlags_DefaultOpen)) {
+        if(ImGui::TreeNodeEx(UiText("Scripts","Скрипты###Scripts"),ImGuiTreeNodeFlags_DefaultOpen)) {
             for(size_t i=0;i<g_Studio.Scripts.size();++i)if(g_Studio.Scripts[i].Allocated) {
                 ImGui::PushID(int(i));if(ImGui::Selectable(g_Studio.Scripts[i].Name,g_Studio.ActiveScript==int(i)&&!g_Studio.SceneActive)){g_Studio.Scripts[i].Open=true;g_Studio.RequestDocument=int(i);}ImGui::PopID();
             }
-            if(ImGui::Button("Create..."))ImGui::OpenPopup("Create project script");
-            if(ImGui::BeginPopup("Create project script")){if(ImGui::MenuItem("Amiryx script"))NewScript(false);if(ImGui::MenuItem("Amiryx module"))NewScript(true);ImGui::EndPopup();}
-            ImGui::TextDisabled("%s",g_ProjectDirectory.empty()?"Open a project folder to keep script files on disk.":"Scripts are stored in the project scripts/ folder.");
+            if(ImGui::Button(UiText("Create...","Создать...###Create...")))ImGui::OpenPopup("Create project script");
+            if(ImGui::BeginPopup("Create project script")) {
+                if(ImGui::MenuItem(UiText("Amiryx script","Скрипт Amiryx###Amiryx script")))NewScript(false);
+                if(ImGui::MenuItem(UiText("Amiryx module","Модуль Amiryx###Amiryx module")))NewScript(true);
+                ImGui::EndPopup();
+            }
+            ImGui::PushTextWrapPos(0);
+            ImGui::TextDisabled("%s",g_ProjectDirectory.empty()
+                ? UiText("Open a project folder to keep script files on disk.","Откройте папку проекта, чтобы сохранять скрипты на диске.")
+                : UiText("Scripts are stored in the project scripts/ folder.","Скрипты хранятся в папке scripts/ внутри проекта."));
+            ImGui::PopTextWrapPos();
             ImGui::TreePop();
         }
-        if(ImGui::Selectable("Sounds / Audio"))g_ShowAudio=true;
-        if(ImGui::Selectable("Environment / Skybox")){g_Studio.ShowTools=true;g_Studio.RequestTool=3;}
-        if(ImGui::Selectable("Documentation"))g_Studio.ShowDocs=true;
-        ImGui::TextDisabled("Ctrl+click: multi-select");
+        if(ImGui::Selectable(UiText("Sounds / Audio","Звук###Sounds / Audio")))g_ShowAudio=true;
+        if(ImGui::Selectable(UiText("Environment / Skybox","Окружение и небо###Environment / Skybox"))){g_Studio.ShowTools=true;g_Studio.RequestTool=3;}
+        if(ImGui::Selectable(UiText("Documentation","Документация###Documentation")))g_Studio.ShowDocs=true;
+        ImGui::PushTextWrapPos(0);
+        ImGui::TextDisabled("%s",UiText("Ctrl+click: multi-select","Ctrl + щелчок: выбрать несколько объектов"));
+        ImGui::PopTextWrapPos();
     }
     ImGui::End();
 }
@@ -299,58 +374,149 @@ static void EditColor(const char* label,float values[3]) {
 static void EditScalar(const char* label,float& value,float low,float high) {
     float edited=value;if(ImGui::SliderFloat(label,&edited,low,high,"%.3f",ImGuiSliderFlags_AlwaysClamp)&&std::isfinite(edited))value=std::max(low,std::min(high,edited));
 }
+static void SamePanelLineIfFits(const char* label,bool checkbox=false) {
+    const auto& style=ImGui::GetStyle();
+    const float extra=checkbox?ImGui::GetFrameHeight()+style.ItemInnerSpacing.x:2*style.FramePadding.x;
+    const float right=ImGui::GetCursorScreenPos().x+ImGui::GetContentRegionAvail().x;
+    if(ImGui::GetItemRectMax().x+style.ItemSpacing.x+ImGui::CalcTextSize(label,nullptr,true).x+extra<=right)
+        ImGui::SameLine();
+}
 static void RenderProperties(float target[3]) {
     if(!g_Studio.ShowProperties)return;
-    if(ImGui::Begin("Properties",&g_Studio.ShowProperties)) {
+    if(ImGui::Begin(UiText("Properties","Свойства###Properties"),&g_Studio.ShowProperties)) {
         int index=g_SelectedObjectIndex;
         if(index>=0&&size_t(index)<g_Objects.size()&&!g_AnimationPreview) {
             auto& o=g_Objects[size_t(index)];char name[256];std::snprintf(name,sizeof(name),"%s",o.Name.c_str());
-            if(ImGui::InputText("Name",name,sizeof(name)))o.Name=name;
-            ImGui::TextDisabled("Index %d | %s",index,o.Character?"Character":(o.Vertices.empty()?"Primitive":"Editable Mesh"));
-            ImGui::Checkbox("Visible",&o.Visible);ImGui::SameLine();ImGui::Checkbox("Wireframe",&o.Wireframe);
-            EditVector3("Position",o.Position,.05f);EditVector3("Rotation (deg)",o.Rotation,.5f,-36000,36000);
-            EditVector3("Scale",o.Scale,.02f,.01f,100);
-            EditColor("Base Color",o.Color);EditScalar("Metallic",o.Metallic,0,1);EditScalar("Roughness",o.Roughness,0,1);
-            if(ImGui::CollapsingHeader("Physics / Character",ImGuiTreeNodeFlags_DefaultOpen)) {
-                ImGui::Checkbox("Solid collider",&o.Solid);
-                const char* triggers[]={"None","Killzone","Checkpoint","Script trigger"};
-                if(ImGui::Combo("Trigger",&o.Trigger,triggers,4)&&o.Trigger)o.Dynamic=false;
-                ImGui::TextWrapped("Triggers are non-solid AABB volumes. Killzones respawn dynamic actors; checkpoints update the character spawn. Lua: on_trigger(event, zone, actor).");
-                ImGui::Checkbox("Dynamic",&o.Dynamic);
-                if(ImGui::Checkbox("Character Controller",&o.Character)&&o.Character){o.Dynamic=true;o.Restitution=0;}EditScalar("Mass",o.Mass,.01f,10000);
-                EditScalar("Bounce",o.Restitution,0,1);EditScalar("Friction",o.Friction,0,20);
-                EditVector3("Velocity",o.Velocity,.1f,-10000,10000);
-                if(o.Character){EditScalar("Move Speed",o.MoveSpeed,.1f,30);EditScalar("Jump Speed",o.JumpSpeed,0,20);}
+            if(ImGui::InputText(StudioPropertyField("Name","Имя###Name"),name,sizeof(name)))o.Name=name;
+            ImGui::PushTextWrapPos(0);
+            ImGui::TextDisabled(UiText("Index %d | %s","Индекс %d | %s"),index,o.Character?UiText("Character","Персонаж"):
+                                (o.Vertices.empty()?UiText("Primitive","Примитив"):UiText("Editable Mesh","Редактируемая сетка")));
+            ImGui::PopTextWrapPos();
+            ImGui::Checkbox(UiText("Visible","Видимый###Visible"),&o.Visible);
+            const char* wire=UiText("Wireframe","Каркас###Wireframe");
+            SamePanelLineIfFits(wire,true);
+            ImGui::Checkbox(wire,&o.Wireframe);
+            EditVector3(StudioPropertyField("Position","Положение###Position"),o.Position,.05f);
+            EditVector3(StudioPropertyField("Rotation (deg)","Поворот (°)###Rotation (deg)"),o.Rotation,.5f,-36000,36000);
+            EditVector3(StudioPropertyField("Scale","Масштаб###Scale"),o.Scale,.02f,.01f,100);
+            EditColor(StudioPropertyField("Base Color","Основной цвет###Base Color"),o.Color);
+            EditScalar(StudioPropertyField("Metallic","Металличность###Metallic"),o.Metallic,0,1);
+            EditScalar(StudioPropertyField("Roughness","Шероховатость###Roughness"),o.Roughness,0,1);
+            if(ImGui::CollapsingHeader(UiText("Physics / Character","Физика и персонаж###Physics / Character"),ImGuiTreeNodeFlags_DefaultOpen)) {
+                ImGui::Checkbox(UiText("Solid collider","Столкновения###Solid collider"),&o.Solid);
+                const char* triggers[]={UiText("None","Нет###None"),UiText("Killzone","Гибель###Killzone"),
+                                        UiText("Checkpoint","Контрольная точка###Checkpoint"),
+                                        UiText("Script trigger","Вызов скрипта###Script trigger")};
+                if(ImGui::Combo(StudioPropertyField("Trigger","Тип зоны###Trigger"),&o.Trigger,triggers,4)&&o.Trigger)o.Dynamic=false;
+                ImGui::TextWrapped("%s",UiText(
+                    "Triggers are non-solid AABB volumes. Killzones respawn dynamic actors; checkpoints update the character spawn. Lua: on_trigger(event, zone, actor).",
+                    "Зоны (AABB) не мешают движению. Зона гибели возвращает подвижный объект на старт. Контрольная точка меняет место возрождения персонажа. Lua: on_trigger(event, zone, actor)."));
+                ImGui::Checkbox(UiText("Dynamic","Подвижный###Dynamic"),&o.Dynamic);
+                if(ImGui::Checkbox(UiText("Character Controller","Игровой персонаж###Character Controller"),&o.Character)&&o.Character){o.Dynamic=true;o.Restitution=0;}
+                EditScalar(StudioPropertyField("Mass","Масса###Mass"),o.Mass,.01f,10000);
+                EditScalar(StudioPropertyField("Bounce","Отскок###Bounce"),o.Restitution,0,1);
+                EditScalar(StudioPropertyField("Friction","Трение###Friction"),o.Friction,0,20);
+                EditVector3(StudioPropertyField("Velocity","Скорость###Velocity"),o.Velocity,.1f,-10000,10000);
+                if(o.Character){
+                    EditScalar(StudioPropertyField("Move Speed","Скорость ходьбы###Move Speed"),o.MoveSpeed,.1f,30);
+                    EditScalar(StudioPropertyField("Jump Speed","Скорость прыжка###Jump Speed"),o.JumpSpeed,0,20);
+                }
             }
-            if(ImGui::CollapsingHeader("Custom Properties",ImGuiTreeNodeFlags_DefaultOpen)) {
+            if(ImGui::CollapsingHeader(UiText("Custom Properties","Доп. свойства###Custom Properties"),ImGuiTreeNodeFlags_DefaultOpen)) {
                 for(auto it=o.Properties.begin();it!=o.Properties.end();) {
                     ImGui::PushID(it->first.c_str());auto& value=it->second;
+                    if(value.Type!=ObjectProperty::Boolean) {
+                        const auto& style=ImGui::GetStyle();
+                        const float caption=ImGui::CalcTextSize(it->first.c_str(),nullptr,true).x+style.ItemInnerSpacing.x;
+                        const float button=ImGui::CalcTextSize("X").x+2*style.FramePadding.x+style.ItemSpacing.x;
+                        const float room=ImGui::GetContentRegionAvail().x-caption-button;
+                        ImGui::SetNextItemWidth(std::min(ImGui::CalcItemWidth(),std::max(80.f,room)));
+                    }
                     if(value.Type==ObjectProperty::Number) {
                         double number=value.NumberValue;
                         if(ImGui::InputDouble(it->first.c_str(),&number)&&std::isfinite(number)&&std::abs(number)<=std::numeric_limits<float>::max())value.NumberValue=number;
                     }
                     else if(value.Type==ObjectProperty::Boolean)ImGui::Checkbox(it->first.c_str(),&value.BoolValue);
                     else {char text[1025];std::snprintf(text,sizeof(text),"%s",value.TextValue.c_str());if(ImGui::InputText(it->first.c_str(),text,sizeof(text)))value.TextValue=text;}
-                    ImGui::SameLine();bool remove=ImGui::SmallButton("X");ImGui::PopID();
+                    SamePanelLineIfFits("X");bool remove=ImGui::SmallButton("X");ImGui::PopID();
                     if(remove)it=o.Properties.erase(it);else ++it;
                 }
                 static char propertyName[65]="Health";static int type=0;
-                ImGui::InputText("Property Name",propertyName,sizeof(propertyName));
-                const char* types[]={"Number","Boolean","Text"};ImGui::Combo("Type",&type,types,3);
-                if(ImGui::Button("Add Property")){ObjectProperty value;value.Type=ObjectProperty::Kind(type);if(!SetProperty(o,propertyName,value))AppendConsole("Property name must contain 1..64 bytes.\n");}
+                ImGui::InputText(StudioPropertyField("Property Name","Имя свойства###Property Name"),propertyName,sizeof(propertyName));
+                const char* types[]={UiText("Number","Число###Number"),UiText("Boolean","Да / нет###Boolean"),UiText("Text","Текст###Text")};
+                ImGui::Combo(StudioPropertyField("Type","Тип###Type"),&type,types,3);
+                if(ImGui::Button(UiText("Add Property","Добавить свойство###Add Property"))) {
+                    ObjectProperty value;value.Type=ObjectProperty::Kind(type);
+                    if(!SetProperty(o,propertyName,value))
+                        AppendConsole(UiText("Property name must contain 1..64 bytes.\n","Длина имени свойства: от 1 до 64 байт.\n"));
+                }
             }
             RenderMaterialTools(o);
-            if(!o.Vertices.empty())ImGui::Text("%d vertices | %d triangles",int(o.Vertices.size()/3),int(o.Indices.size()/3));
-            if(ImGui::Button("Focus")) { std::copy(o.Position,o.Position+3,target); }
-            ImGui::SameLine();
-            if(ImGui::Button("Duplicate")){int copy=DuplicateObject(g_Objects,index,o.Name+" Copy");SelectObject(copy);}
-            ImGui::SameLine();if(ImGui::Button("Delete")){g_Objects.erase(g_Objects.begin()+index);g_SelectedObjectIndex=-1;}
-        } else ImGui::TextWrapped("%s",g_AnimationPreview?"Stop Animation preview to edit properties.":"Select an object in Explorer or click it in the Scene tab.");
+            if(!o.Vertices.empty())ImGui::TextWrapped(UiText("%d vertices | %d triangles","Вершин: %d | Треугольников: %d"),int(o.Vertices.size()/3),int(o.Indices.size()/3));
+            if(ImGui::Button(UiText("Focus","Навести камеру###Focus"))) { std::copy(o.Position,o.Position+3,target); }
+            const char* duplicate=UiText("Duplicate","Создать копию###Duplicate");
+            SamePanelLineIfFits(duplicate);
+            if(ImGui::Button(duplicate)){int copy=DuplicateObject(g_Objects,index,o.Name+" Copy");SelectObject(copy);}
+            const char* remove=UiText("Delete","Удалить###Delete");
+            SamePanelLineIfFits(remove);
+            if(ImGui::Button(remove)){g_Objects.erase(g_Objects.begin()+index);g_SelectedObjectIndex=-1;}
+        } else ImGui::TextWrapped("%s",g_AnimationPreview
+            ? UiText("Stop Animation preview to edit properties.","Остановите просмотр анимации, чтобы изменить свойства.")
+            : UiText("Select an object in Explorer or click it in the Scene tab.","Выберите объект на панели «Объекты» или щёлкните по нему на вкладке «Сцена»."));
     }
     ImGui::End();
 }
+static void RenderSurfaceBrushControl() {
+    ImGui::BeginDisabled(g_ModelBusy || g_PhysicsRunning || g_AnimationPreview);
+    if(ImGui::Checkbox("Enable Surface Brush",&g_Studio.SculptEnabled) && g_Studio.SculptEnabled) {
+        // Edit, Box and Circle consume LMB before the surface brush can see it.
+        if(g_Modeling.Edit)ToggleModelEdit();
+        g_Selection.Tool=0;
+        g_Selection.Dragging=g_Selection.Paint=g_Selection.Replace=false;
+    }
+    ImGui::EndDisabled();
+}
 static void SpawnPrimitive(MeshType type) {
     g_Objects.emplace_back(GetMeshTypeName(type),type);SelectObject(int(g_Objects.size())-1);
+}
+// Use real text fields so exact values do not require dragging or a hidden
+// modifier. Enter commits the value; Esc leaves the camera unchanged.
+static bool EditorCameraNumber(const char* id,const char* label,float& value,float low,float high,const char* format="%.2f") {
+    ImGui::TextUnformatted(label);
+    ImGui::SetNextItemWidth(-FLT_MIN);
+    float edited=value;
+    if(!ImGui::InputFloat(id,&edited,0,0,format,ImGuiInputTextFlags_EnterReturnsTrue)||!std::isfinite(edited))
+        return false;
+    const float bounded=std::max(low,std::min(high,edited));
+    if(bounded==value)return false;
+    value=bounded;
+    return true;
+}
+static void RenderEditorCameraFields(float& distance,float& pitch,float& yaw,float target[3]) {
+    ImGui::TextWrapped("%s",UiText("Type a number and press Enter. Esc cancels.",
+                                  "Введи число и нажми Enter. Esc отменяет ввод."));
+    EditorCameraNumber("###CameraDistance",UiText("Distance","Расстояние"),distance,.2f,std::max(.2f,g_Preferences.FarClip*.25f));
+    EditorCameraNumber("###CameraPitch",UiText("Pitch (degrees)","Наклон (градусы)"),pitch,-89,89);
+    if(EditorCameraNumber("###CameraYaw",UiText("Yaw (degrees)","Поворот (градусы)"),yaw,-36000,36000))
+        yaw=WrapYaw(yaw);
+    ImGui::TextUnformatted(UiText("Camera target: X, Y, Z","Цель камеры: X, Y, Z"));
+    ImGui::SetNextItemWidth(-FLT_MIN);
+    float edited[3]={target[0],target[1],target[2]};
+    if(ImGui::InputFloat3("###CameraTarget",edited,"%.3f",ImGuiInputTextFlags_EnterReturnsTrue)) {
+        bool valid=true;
+        for(float v:edited)valid&=std::isfinite(v)&&v>=-1000000.f&&v<=1000000.f;
+        if(valid)std::copy(edited,edited+3,target);
+    }
+    bool changed=EditorCameraNumber("###CameraFlySpeed",UiText("Fly speed (units/s)","Скорость полёта (ед./с)"),
+                                    g_Preferences.FlySpeed,.1f,1000);
+    changed|=EditorCameraNumber("###CameraOrbit",UiText("Turn sensitivity","Скорость вращения"),
+                                g_Preferences.OrbitSensitivity,.01f,3,"%.3f");
+    changed|=EditorCameraNumber("###CameraPan",UiText("Pan sensitivity","Скорость сдвига"),
+                                g_Preferences.PanSensitivity,.0001f,2,"%.4f");
+    changed|=EditorCameraNumber("###CameraZoom",UiText("Zoom sensitivity","Скорость приближения"),
+                                g_Preferences.ZoomSensitivity,.01f,10,"%.3f");
+    if(changed&&!SaveEditorPreferences())
+        AppendConsole(UiText("Could not save camera preferences.\n","Не удалось сохранить настройки камеры.\n"));
 }
 static void RenderTools(float& distance,float& pitch,float& yaw,float target[3]) {
     if(!g_Studio.ShowTools)return;
@@ -372,11 +538,11 @@ static void RenderTools(float& distance,float& pitch,float& yaw,float target[3])
                 }
                 RenderModelTools();
                 ImGui::TextWrapped("Join bakes transforms and colors into one mesh. It is not a boolean union.");
-                ImGui::Separator();EditScalar("Distance",distance,1.5f,80);EditScalar("Pitch",pitch,-89,89);EditScalar("Yaw",yaw,-180,180);yaw=WrapYaw(yaw);
-                EditVector3("Camera Target",target,.1f);
+                if(ImGui::CollapsingHeader(UiText("Camera###CameraTools","Камера###CameraTools"),ImGuiTreeNodeFlags_DefaultOpen))
+                    RenderEditorCameraFields(distance,pitch,yaw,target);
             } else if(tab==1) {
                 ImGui::BeginDisabled(g_PhysicsRunning);
-                ImGui::Checkbox("Enable Surface Brush",&g_Studio.SculptEnabled);
+                RenderSurfaceBrushControl();
                 const char* brushes[]={"Inflate / Deflate","Smooth","Flatten Y"};ImGui::Combo("Brush",&g_Studio.BrushMode,brushes,3);
                 ImGui::Checkbox("Mirror brush across X",&g_Studio.SculptSymmetry);
                 ImGui::SliderFloat("Radius (local)",&g_Studio.BrushRadius,.02f,5);ImGui::SliderFloat("Strength",&g_Studio.BrushStrength,.01f,1);
@@ -415,9 +581,11 @@ static void RenderTools(float& distance,float& pitch,float& yaw,float target[3])
 }
 static void RenderOutput() {
     if(!g_Studio.ShowOutput)return;
-    if(ImGui::Begin("Output",&g_Studio.ShowOutput)) {
-        if(ImGui::Button("Clear")) { ClearConsole(); }
-        ImGui::SameLine();ImGui::Checkbox("Auto-scroll",&g_AutoScrollConsole);
+    if(ImGui::Begin(UiText("Output","Вывод###Output"),&g_Studio.ShowOutput)) {
+        if(ImGui::Button(UiText("Clear","Очистить###Clear"))) { ClearConsole(); }
+        const char* scroll=UiText("Auto-scroll","Автопрокрутка###Auto-scroll");
+        SamePanelLineIfFits(scroll,true);
+        ImGui::Checkbox(scroll,&g_AutoScrollConsole);
         ImGui::BeginChild("ConsoleScroll",ImVec2(0,0),ImGuiChildFlags_None,ImGuiWindowFlags_AlwaysVerticalScrollbar);
         ImGuiListClipper clipper;clipper.Begin(int(g_ConsoleLines.size()));
         while(clipper.Step())for(int i=clipper.DisplayStart;i<clipper.DisplayEnd;++i)ImGui::TextUnformatted(g_ConsoleLines[size_t(i)].c_str());

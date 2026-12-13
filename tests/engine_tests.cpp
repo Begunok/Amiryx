@@ -4,9 +4,12 @@
 #include <cassert>
 #include <fstream>
 #include <stdexcept>
+#include "sculpt_mode_tests.h"
+#include "edit_mode_history_tests.h"
 #include "patch_regressions.h"
 #include "render_cache_regressions.h"
 #include "geometry_node_tests.h"
+#include "workspace_locale_tests.h"
 
 static void CheckLua(const char* script) {
     const int top = lua_gettop(g_LuaState);
@@ -27,11 +30,13 @@ static void CheckLua(const char* script) {
 #include "v140_auth_regressions.h"
 #include "project_migration_tests.h"
 #include "easing_integration_tests.h"
+#include "camera_input_tests.h"
 #include "text_editor_regressions.h"
 #include "sky_steps_tests.h"
 static int ThrowingBinding(lua_State*) { throw std::runtime_error("test exception"); }
 int main() {
     TestTextEditorComments();
+    CheckEditorCameraInput();
     TestPackageKey packageKey;
     InitLuaState();
     CheckPlayerSlots();
@@ -243,6 +248,8 @@ int main() {
     CheckProjectMigration();
     CheckEasingIntegration();
     CheckEasingTimeline();
+    CheckWorkspaceLanguage();
+    CheckObjectPanelLanguage();
     // Exercise the same queued operation as the panel button, through
     // history and the native project writer/reader.
     for (bool region : {false,true}) {
@@ -309,6 +316,8 @@ int main() {
         std::cout << "PASS: queued " << (region ? "connected region" : "individual face")
                   << " inset, undo, redo and project reopen\n";
     }
+    CheckSculptMode();
+    CheckEditHistorySelection();
     for (int mode=0; mode<2; ++mode) {
         InitializeStudio();
         g_Objects = {GameObject("Snap")};

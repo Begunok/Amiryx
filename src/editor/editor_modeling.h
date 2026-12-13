@@ -287,6 +287,36 @@ static void QueueSnapElements(uint32_t a, uint32_t b) {
     Model::SetEditable(object,std::move(mesh));
   });
 }
+// History replaces the object vector. A stale element index must never be
+// applied to the restored topology, even when the same object survives.
+static void StepSceneHistory(bool redo) {
+  const bool editing = g_Modeling.Edit;
+  const bool active = g_SelectedObjectIndex >= 0 &&
+                      size_t(g_SelectedObjectIndex) < g_Objects.size();
+  const uint64_t id = active ? g_Objects[size_t(g_SelectedObjectIndex)].Id : 0;
+  if (!(redo ? g_ObjectHistory.Redo(g_Objects) : g_ObjectHistory.Undo(g_Objects)))
+    return;
+  g_Studio.HasSculptUndo = false;
+  if (!editing) return;
+  CancelMeshCut();
+  CancelVertexStroke();
+  g_Selection.Dragging = g_Selection.Paint = g_Selection.Replace = false;
+  g_Modeling.Selected.clear();
+  g_Modeling.Edges.clear();
+  g_Modeling.Edit = false;
+  g_Modeling.Object = 0;
+  if (!active) return;
+  for (size_t i=0; i<g_Objects.size(); ++i) {
+    auto& object = g_Objects[i];
+    if (object.Id != id) continue;
+    if (!object.Visible || !object.GeometryNodes.empty()) return;
+    g_SelectedObjectIndex = int(i);
+    object.Selected = true;
+    g_Modeling.Object = id;
+    g_Modeling.Edit = true;
+    return;
+  }
+}
 static void ToggleModelEdit() {
   if(g_ModelBusy||g_PhysicsRunning||g_AnimationPreview)return;
   CancelMeshCut();
@@ -294,8 +324,9 @@ static void ToggleModelEdit() {
   if(g_Modeling.Edit){g_Modeling.Edit=false;g_Modeling.Selected.clear();g_Selection.Dragging=false;return;}
   if(g_SelectedObjectIndex<0||size_t(g_SelectedObjectIndex)>=g_Objects.size())return;
   auto& o=g_Objects[size_t(g_SelectedObjectIndex)];if(!o.GeometryNodes.empty())return;
-  g_Modeling.Edit=!g_Modeling.Edit;g_Modeling.Selected.clear();g_Selection.Dragging=false;
-  if(g_Modeling.Edit)QueueSelectedMesh([](GameObject& mesh){auto data=Model::Editable(mesh);Model::Polygonize(data);Model::SetEditable(mesh,std::move(data));});
+  g_Studio.SculptEnabled=false;
+  g_Modeling.Edit=true;g_Modeling.Selected.clear();g_Selection.Dragging=false;
+  QueueSelectedMesh([](GameObject& mesh){auto data=Model::Editable(mesh);Model::Polygonize(data);Model::SetEditable(mesh,std::move(data));});
 }
 static void SelectAllViewport(bool deselect) {
   if(g_ModelBusy||g_PhysicsRunning||g_AnimationPreview)return;

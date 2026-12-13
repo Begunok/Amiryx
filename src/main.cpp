@@ -1232,7 +1232,7 @@ int main(int argc, char* argv[]) {
             int mouseX=0,mouseY=0;SDL_GetMouseState(&mouseX,&mouseY);
             if ((SceneContains(float(mouseX),float(mouseY))&&g_Studio.SceneHovered)||flyCaptured) {
                 if(event.type==SDL_KEYDOWN&&!event.key.repeat&&!io.WantTextInput&&!g_PhysicsRunning&&!flyCaptured){
-                    if(event.key.keysym.mod&KMOD_CTRL){if(event.key.keysym.sym==SDLK_z&&g_ObjectHistory.Undo(g_Objects)){g_SelectedObjectIndex=-1;g_SimulationRunning=false;}if(event.key.keysym.sym==SDLK_y&&g_ObjectHistory.Redo(g_Objects)){g_SelectedObjectIndex=-1;g_SimulationRunning=false;}}
+                    if(event.key.keysym.mod&KMOD_CTRL){if(event.key.keysym.sym==SDLK_z)StepSceneHistory(false);if(event.key.keysym.sym==SDLK_y)StepSceneHistory(true);}
                     else if(!(SDL_GetMouseState(nullptr,nullptr)&SDL_BUTTON_RMASK)) {
                       if(event.key.keysym.sym==SDLK_TAB)ToggleModelEdit();
                       if(event.key.keysym.sym>=SDLK_1&&event.key.keysym.sym<=SDLK_3){g_Modeling.Mode=int(event.key.keysym.sym-SDLK_1);g_Modeling.Selected.clear();}

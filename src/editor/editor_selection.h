@@ -1,6 +1,8 @@
 #pragma once
 static void UpdateSelectionGesture(){
   auto& s=g_Selection;auto& io=ImGui::GetIO();s.Paint=s.Replace=false;
+  // Box and Circle own the next click, whether chosen from the menu or by B/C.
+  if(s.Tool!=0)g_Studio.SculptEnabled=false;
   if(s.Tool==0||g_PhysicsRunning||g_AnimationPreview||g_ModelBusy||ImGui::IsMouseDown(1)){s.Dragging=false;return;}
   if(g_Studio.SceneHovered&&ImGui::IsMouseClicked(0)){s.Start=s.End=io.MousePos;s.Dragging=true;s.Replace=!io.KeyShift&&!io.KeyCtrl;}
   if(s.Dragging){s.End=ImVec2(std::max(g_Studio.SceneMin.x,std::min(io.MousePos.x,g_Studio.SceneMin.x+g_Studio.SceneSize.x)),std::max(g_Studio.SceneMin.y,std::min(io.MousePos.y,g_Studio.SceneMin.y+g_Studio.SceneSize.y)));s.Remove=io.KeyCtrl;
