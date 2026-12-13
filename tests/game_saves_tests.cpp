@@ -57,6 +57,11 @@ int main() {
     assert(game.load(1).status == Status::Recovered && game.load(1).data == "old");
     assert(game.save(1, "restored") == Status::Ok);
     assert(game.load(1).data == "restored");
+    assert(game.save(3, "primary") == Status::Ok);
+    const auto future = folder / "slot-3.sav.bak";
+    std::ofstream(future, std::ios::binary) << "ASAV\x03";
+    assert(game.save(3, "ignored") == Status::UnsupportedVersion);
+    assert(game.load(3).data == "primary" && fs::file_size(future) == 5);
     fixture(2, "short");
     assert(game.load(2).status == Status::Corrupt);
     assert(game.save(2, "ignored") == Status::Corrupt);

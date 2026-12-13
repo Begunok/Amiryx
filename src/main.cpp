@@ -560,6 +560,7 @@ static int l_get_material(lua_State* L) {
 #include "src/scripting/model_commands.h"
 #include "src/scripting/game_bindings.h"
 #include "src/scripting/animation_bindings.h"
+#include "src/scripting/player_slots.h"
 
 static void InitLuaState() {
     ShutdownLuaState();
@@ -616,6 +617,7 @@ static void InitLuaState() {
     lua_register(g_LuaState,"gui_text",LuaBinding<l_gui_text>);lua_register(g_LuaState,"gui_visible",LuaBinding<l_gui_visible>);lua_register(g_LuaState,"gui_value",LuaBinding<l_gui_value>);lua_register(g_LuaState,"trigger_contains",LuaBinding<l_trigger_contains>);
     lua_register(g_LuaState,"input_key",LuaBinding<l_input_key>);lua_register(g_LuaState,"game_score",LuaBinding<l_game_score>);lua_register(g_LuaState,"hud_text",LuaBinding<l_hud_text>);lua_register(g_LuaState,"follow_camera",LuaBinding<l_follow_camera>);lua_register(g_LuaState,"restart_game",LuaBinding<l_restart_game>);
     InstallLuaryxApi(g_LuaState);
+    PlayerSlots::Install(g_LuaState);
 }
 
 static void ShutdownLuaState() {
@@ -1002,7 +1004,22 @@ int main(int argc, char* argv[]) {
       std::cout<<"PASS: authenticated game package, manifest and resource ranges\n";return 0;
     }
     if(!g_PlayerMode&&argc>=3&&std::strcmp(argv[1],"--create-example")==0){InitializeStudio();InitLuaState();CreateSampleGame();bool ok=SaveStudioProject(argv[2]);ShutdownLuaState();return ok?0:1;}
-    if(!g_PlayerMode&&argc>=4&&std::strcmp(argv[1],"--build-game")==0){InitializeStudio();InitLuaState();bool ok=LoadStudioProject(argv[2])&&BuildStudioGame(argv[3],argc>4?argv[4]:"");if(!ok)std::cerr<<g_ConsoleOutput;ShutdownLuaState();return ok?0:1;}
+    if(!g_PlayerMode&&argc>=4&&std::strcmp(argv[1],"--build-game")==0){
+      int next=4;
+      std::string runtime,saveId;
+      if(next<argc && std::strcmp(argv[next],"--save-id")!=0)runtime=argv[next++];
+      if(next<argc){
+        if(argc-next!=2 || std::strcmp(argv[next],"--save-id")!=0 || !PlayerSlots::ValidId(argv[next+1])){
+          std::cerr<<"Use --build-game project output [runtime] [--save-id 64-lowercase-hex-digits]\n";
+          return 1;
+        }
+        saveId=argv[next+1];
+      }
+      InitializeStudio();InitLuaState();
+      bool ok=LoadStudioProject(argv[2])&&BuildStudioGame(argv[3],runtime,saveId);
+      if(!ok)std::cerr<<g_ConsoleOutput;
+      ShutdownLuaState();return ok?0:1;
+    }
 
     if(!g_PlayerMode&&argc>1&&std::strcmp(argv[1],"--mcp")==0){for(int i=2;i<argc;++i){if(std::strcmp(argv[i],"--allow-write")==0)g_McpCanWrite=true;if(std::strcmp(argv[i],"--allow-lua")==0)g_McpCanRun=true;}return RunStudioMcp();}
     SDL_SetHint("SDL_WINDOWS_DPI_AWARENESS","permonitorv2");
@@ -1085,6 +1102,7 @@ int main(int argc, char* argv[]) {
       SDL_SetWindowSize(window,g_Game.Width,g_Game.Height);SDL_SetWindowResizable(window,g_Game.Resizable?SDL_TRUE:SDL_FALSE);SDL_GL_SetSwapInterval(g_Game.VSync?1:0);
       if(g_Game.WindowMode==1&&SDL_SetWindowFullscreen(window,SDL_WINDOW_FULLSCREEN_DESKTOP)!=0)AppendConsole(std::string("Fullscreen unavailable: ")+SDL_GetError()+"\n");
       try{auto bytes=(g_Game.IconData.empty()?ReadGameIcon(g_Game.IconPath):ValidateGameIcon(g_Game.IconData));if(!bytes.empty()){int w=0,h=0,c=0;auto* pixels=stbi_load_from_memory(bytes.data(),int(bytes.size()),&w,&h,&c,4);if(pixels){auto* icon=SDL_CreateRGBSurfaceWithFormatFrom(pixels,w,h,32,w*4,SDL_PIXELFORMAT_RGBA32);if(icon){SDL_SetWindowIcon(window,icon);SDL_FreeSurface(icon);}stbi_image_free(pixels);}}}catch(const std::exception& e){AppendConsole(std::string("Game icon: ")+e.what()+"\n");}
+      PlayerSlots::Start();
       SDL_ShowWindow(window);StartSimulation();}
     else if(TestEnvironment("TEST_TIMEOUT"))ExecuteLuaScript(g_ScriptBuffer);
     else g_Objects.clear();

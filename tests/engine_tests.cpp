@@ -16,6 +16,7 @@ static void CheckLua(const char* script) {
     }
     assert(lua_gettop(g_LuaState) == top);
 }
+#include "player_slots_tests.h"
 #include "animation_gameplay_tests.h"
 #include "patch_121_tests.h"
 #include "game_features_tests.h"
@@ -33,6 +34,7 @@ int main() {
     TestTextEditorComments();
     TestPackageKey packageKey;
     InitLuaState();
+    CheckPlayerSlots();
     lua_register(g_LuaState, "throw_native", LuaBinding<ThrowingBinding>);
     CheckLua("local ok,e=pcall(throw_native); assert(not ok and e:find('test exception'))");
     ExecuteLuaScript("while true do end");

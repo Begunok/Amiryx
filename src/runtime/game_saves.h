@@ -63,8 +63,15 @@ public:
       }
       if (current.status == Status::UnsupportedVersion) return current.status;
       if (current.status == Status::Ok) {
+        // An older player must not replace a newer-format backup. As for
+        // the primary slot, an unreadable file is not proof of absence.
+        const auto oldBackup = read(name + ".bak").status;
+        if (oldBackup == Status::UnsupportedVersion) return oldBackup;
         const auto backup = encode(current.data);
-        WriteAssetFileAtomic(name + ".bak", backup.data(), backup.size());
+        if (oldBackup == Status::Unavailable)
+          WriteNewAssetFileAtomic(name + ".bak", backup.data(), backup.size());
+        else
+          WriteAssetFileAtomic(name + ".bak", backup.data(), backup.size());
       } else if (read(name + ".bak").status != Status::Ok) {
         return Status::Corrupt; // preserve the sole damaged copy
       }

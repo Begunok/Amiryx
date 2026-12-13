@@ -282,7 +282,8 @@ inline void Write(const std::string& runtime,const std::string& destination,cons
 }
 } // namespace GamePackage
 static bool BuildStudioGame(const std::string &destination,
-                            const std::string &runtime = "") {
+                            const std::string &runtime = "",
+                            const std::string &saveId = "") {
   try {
     if (g_PhysicsRunning)
       throw std::runtime_error("Stop simulation before building");
@@ -290,6 +291,11 @@ static bool BuildStudioGame(const std::string &destination,
         g_OpenedProject.empty() ? std::string(g_ProjectPath) : g_OpenedProject,true);
     std::map<std::string,std::vector<unsigned char>> assets;size_t packedBytes=0;
     std::map<std::pair<uint32_t,size_t>,std::vector<std::string>> buckets;
+    if (!saveId.empty()) {
+      if (!PlayerSlots::ValidId(saveId)) throw std::runtime_error("Invalid save ID");
+      assets.emplace("amiryx-save-id",std::vector<unsigned char>(saveId.begin(),saveId.end()));
+      packedBytes+=saveId.size();
+    }
     auto pack=[&](const std::string& proposed,std::vector<unsigned char> bytes){auto key=std::make_pair(GamePackage::CRC(bytes.data(),bytes.size()),bytes.size());for(const auto& name:buckets[key])if(assets.at(name)==bytes)return name;if(bytes.size()>GamePackage::MaxPayload-packedBytes||assets.size()>=4095)throw std::runtime_error("Game resource count or size budget exceeded before packing");packedBytes+=bytes.size();buckets[key].push_back(proposed);assets.emplace(proposed,std::move(bytes));return proposed;};
     for(size_t i=0;i<g_Sounds.size();++i){const auto& sound=g_Sounds[i];auto name=pack("assets/sound"+std::to_string(i),sound.Data.empty()?ReadAssetFile(sound.Path,16*1024*1024):sound.Data);project["sounds"][i]["path"]=name;project["sounds"][i]["data"]=SaveBinary({});}
     for(size_t i=0;i<g_Objects.size();++i)for(size_t m=0;m<g_Objects[i].Materials.size();++m){const auto& material=g_Objects[i].Materials[m];if(!material.Image.empty()||!material.Texture.empty()){auto name=pack("assets/texture"+std::to_string(i)+"_"+std::to_string(m),MaterialImageBytes(material));project["objects"][i]["materials"][m]["texture"]=name;project["objects"][i]["materials"][m]["image"]=SaveBinary({});}}

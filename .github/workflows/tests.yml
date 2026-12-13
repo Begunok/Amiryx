@@ -31,6 +31,8 @@ jobs:
       - name: Test self-contained game and relocated resources
         run: |
           LUNORYX_TEST_RUNTIME="$PWD/engine-testing" LUNORYX_GAME_GUI=1 LUNORYX_GAME_SMOKE=1 SDL_VIDEODRIVER=offscreen LIBGL_ALWAYS_SOFTWARE=1 LUNORYX_CAPTURE_PATH="$PWD/build/game-linux.png" python3 tools/test_game_package.py ./engine
+      - name: Test relocated Linux player save slots
+        run: python3 tools/test_player_slots.py ./engine-testing
       - name: Stress authenticated package budget boundaries
         run: python tools/test_package_stress.py ./engine --large
       - name: Measure portable kernels and physics against 1.0.1
