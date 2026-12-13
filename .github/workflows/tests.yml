@@ -182,8 +182,6 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & ./asset_io_tests.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          & ./engine_tests.exe
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tools/test_studio_mcp.py ./engine.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tools/test_mcp_capabilities.py ./engine.exe
@@ -217,6 +215,13 @@ jobs:
       - name: Prepare verified software OpenGL for Windows GUI tests
         shell: pwsh
         run: ./tools/prepare_windows_mesa.ps1
+      - name: Run integration tests and relocated Sky Steps player on Windows
+        shell: pwsh
+        env:
+          LUNORYX_SKY_STEPS_RENDER: '1'
+        run: |
+          & ./engine_tests.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Test FXAA and viewport state on Windows Mesa
         shell: pwsh
         run: |
