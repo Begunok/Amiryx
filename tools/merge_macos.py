@@ -4,6 +4,7 @@ import shutil
 import subprocess
 import tarfile
 from pathlib import Path
+from macos_bundle_checks import check_framework_pair
 
 p = argparse.ArgumentParser()
 p.add_argument('arm64')
@@ -17,6 +18,7 @@ for architecture, archive in [('arm', args.arm64), ('intel', args.x64)]:
     with tarfile.open(archive) as bundle:
         bundle.extractall(destination, filter='data')
 arm, intel = staging/'arm/Amiryx.app', staging/'intel/Amiryx.app'
+check_framework_pair(arm, intel)
 app = Path(args.output)
 shutil.copytree(arm, app, symlinks=True)
 native = [Path('Contents/MacOS/Amiryx')]

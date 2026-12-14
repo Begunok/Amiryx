@@ -1,17 +1,21 @@
 """Regression tests for generated C++ and relocatable macOS dependencies."""
 import copy
 import json
+import os
 import struct
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 import zipfile
 from html.parser import HTMLParser
 from pathlib import Path
 
 from build_manual import build, markup, raw_literal
-from macos_bundle_checks import read_version, validate_dependencies
+from macos_bundle_checks import compare_frameworks, dylib_info, read_version, validate_dependencies
+from prepare_macos_intel_sdl import RELEASES, fetch, source_key, unpack
+from test_macos_install import clean_runtime_environment
 
 
 class ManualTests(unittest.TestCase):
@@ -45,6 +49,72 @@ class ManualTests(unittest.TestCase):
         parser=Structure();parser.feed(rendered);self.assertEqual(parser.stack,[])
         self.assertIn('&lt;two&gt;',rendered);self.assertIn('&lt;tag&gt;',rendered)
         self.assertEqual(rendered.count('<li>'),3)
+
+
+class MacSdlTests(unittest.TestCase):
+    def test_bad_release_digest_stops_before_extraction(self):
+        with tempfile.TemporaryDirectory() as folder:
+            for url, digest in RELEASES:
+                archive = Path(folder) / url.rsplit('/', 1)[1]
+                archive.write_bytes(b'wrong release')
+                with self.assertRaisesRegex(ValueError, 'SHA256 mismatch'):
+                    unpack(archive, digest, Path(folder))
+
+    def test_installed_editor_does_not_inherit_lookup_paths(self):
+        contaminated = dict(DYLD_LIBRARY_PATH='/opt/homebrew/lib', PATH='/usr/local/bin',
+                            DYLD_FALLBACK_FRAMEWORK_PATH='/outside', AMIRYX_MAC_SDL_PREFIX='/ci/sdl')
+        with patch.dict(os.environ, contaminated, clear=True):
+            self.assertEqual(clean_runtime_environment(), dict(PATH='/usr/bin:/bin:/usr/sbin:/sbin'))
+
+    def test_restored_bytes_are_not_trusted(self):
+        with tempfile.TemporaryDirectory() as folder:
+            cache = Path(folder)
+            (cache / RELEASES[0][0].rsplit('/', 1)[1]).write_bytes(b"not the pinned release")
+            with self.assertRaisesRegex(ValueError, 'SHA256 mismatch'):
+                fetch(cache / 'src', cache)
+            self.assertFalse((cache / 'src').exists())
+
+    def test_key_is_order_independent_and_tracks_toolchain(self):
+        meta = dict(image="image", os="24H241", arch="x86_64", clang="17", sdk="15.5",
+                    xcode="16.4", cmake="4.4.3", pkgconf="3.0.6", target="15.0")
+        key = source_key(meta)
+        self.assertEqual(key, source_key(dict(reversed(list(meta.items())))))
+        for field in meta:
+            self.assertNotEqual(key, source_key({**meta, field: "changed"}))
+
+    def test_pair_needs_both_names_install_ids_and_versions(self):
+        commands = """Load command 4
+          cmd LC_ID_DYLIB
+         name @loader_path/libSDL3.dylib (offset 24)
+      current version 401.22.0
+compatibility version 401.0.0
+Load command 5
+          cmd LC_LOAD_DYLIB
+         name /usr/lib/libSystem.B.dylib (offset 24)
+      current version 1351.0.0
+compatibility version 1.0.0
+"""
+        sdl3 = dylib_info(commands)
+        self.assertEqual(sdl3, ('@loader_path/libSDL3.dylib', '401.0.0', '401.22.0'))
+        with self.assertRaises(ValueError):
+            dylib_info(commands.replace('LC_ID_DYLIB', 'LC_LOAD_DYLIB'))
+        arm = {'liblua.dylib': ('@executable_path/../Frameworks/liblua.dylib', '5.4.0', '5.4.9'),
+               'libSDL3.dylib': sdl3, 'libSDL2-2.0.0.dylib':
+               ('@executable_path/../Frameworks/libSDL2-2.0.0.dylib', '3201.0.0', '3201.74.0')}
+        compare_frameworks(arm, dict(arm))
+        for changed in [{}, dict(arm, extra=sdl3)]:
+            with self.assertRaises(ValueError):
+                compare_frameworks(arm, changed)
+        for name in arm:
+            for index in range(3):
+                values = list(arm[name])
+                values[index] = 'unexpected'
+                changed = dict(arm)
+                changed[name] = tuple(values)
+                with self.assertRaises(ValueError):
+                    compare_frameworks(changed, arm)
+                with self.assertRaises(ValueError):
+                    compare_frameworks(changed, changed)
 
 
 class MacDependencies(unittest.TestCase):

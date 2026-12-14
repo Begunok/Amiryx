@@ -6,7 +6,8 @@ CXX = clang++
 CC = clang
 BREW_PREFIX := $(shell brew --prefix)
 LUA_PREFIX := $(shell brew --prefix lua@5.4)
-SDL_PREFIX := $(shell brew --prefix sdl2)
+# CI may explicitly select a verified, private SDL installation on Intel.
+SDL_PREFIX := $(if $(AMIRYX_MAC_SDL_PREFIX),$(AMIRYX_MAC_SDL_PREFIX),$(shell brew --prefix sdl2))
 CXXFLAGS = -Wall -Wextra -Werror -Wno-deprecated-declarations -O2 -std=c++17 -MMD -MP -I$(LUA_PREFIX)/include/lua -I$(SDL_PREFIX)/include/SDL2 -I./third_party/imgui -I./third_party/imgui/backends -isystem ./third_party/include -isystem ./third_party/include/nlohmann -fstack-protector-strong $(EXTRA_CXXFLAGS)
 SDL_LIBS = -L$(SDL_PREFIX)/lib -lSDL2
 GRAPHICS_LIBS = $(SDL_LIBS) -framework OpenGL
