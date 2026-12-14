@@ -2,11 +2,12 @@
 import argparse
 import hashlib
 import json
+import os
 import plistlib
 import shutil
 import subprocess
 from pathlib import Path
-from macos_bundle_checks import is_macho, read_version, validate_dependencies
+from macos_bundle_checks import SDL2_DYLIB, is_macho, read_version, validate_dependencies
 
 p = argparse.ArgumentParser()
 p.add_argument('--output', default='build/macos/Amiryx.app')
@@ -49,13 +50,21 @@ try:
     subprocess.run(['iconutil', '-c', 'icns', str(iconset), '-o', str(resources/'Amiryx.icns')], check=True)
 finally:
     shutil.rmtree(iconset)
+private_sdl = os.environ.get('AMIRYX_MAC_SDL_PREFIX')
+if private_sdl:
+    expected = str(Path(private_sdl) / 'lib' / SDL2_DYLIB)
+    links = subprocess.check_output(['otool', '-L', contents/'MacOS/Amiryx'], text=True)
+    if expected not in {line.strip().split(' (', 1)[0] for line in links.splitlines()[1:]}:
+        raise SystemExit(f'Editor was not linked to the selected SDL2: {expected}')
 subprocess.run(['dylibbundler', '-od', '-b', '-x', str(contents/'MacOS/Amiryx'),
                 '-d', str(contents/'Frameworks'), '-p', '@executable_path/../Frameworks/'], check=True)
 # Homebrew now supplies SDL2 through sdl2-compat, which dlopens SDL3.
 # Bundle that hidden dependency explicitly; otool alone cannot discover it.
 try:
-    sdl3_prefix=subprocess.check_output(['brew','--prefix','sdl3'],text=True).strip()
+    sdl3_prefix=private_sdl or subprocess.check_output(['brew','--prefix','sdl3'],text=True).strip()
     sdl3=Path(sdl3_prefix)/'lib/libSDL3.dylib'
+    if private_sdl and not sdl3.is_file():
+        raise SystemExit('Missing SDL3 in the selected private SDL prefix')
     if sdl3.exists():
         target=contents/'Frameworks/libSDL3.dylib'
         shutil.copy2(sdl3,target)

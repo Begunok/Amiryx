@@ -41,6 +41,14 @@ def validate_layout(root, universal, source_sha):
     return app, artifact_status('macos', report, source_sha)['publisher_verified']
 
 
+def clean_runtime_environment():
+    # An installed editor must not need developer search paths or private SDL.
+    env = {key: os.environ[key] for key in ("HOME", "TMPDIR", "LANG", "LC_ALL", "USER")
+           if key in os.environ}
+    env["PATH"] = "/usr/bin:/bin:/usr/sbin:/sbin"
+    return env
+
+
 def run(*args, **kwargs):
     subprocess.run(args, check=True, timeout=90, **kwargs)
 
@@ -106,7 +114,8 @@ def main():
         # example proves the app actually ran, not just that open returned.
         sample = base / 'Launch proof.lunoryx'
         launch_example(installed, sample)
-        run(binary, '--mcp', stdin=subprocess.DEVNULL)
+        run(binary, '--mcp', stdin=subprocess.DEVNULL, env=clean_runtime_environment())
+        print('PASS: installed editor starts without Homebrew PATH or DYLD overrides')
         print(f'PASS: extracted, relocated, signature checked and launched via open on {platform.machine()}; '
               f'slices={",".join(arches)}, publisher_verified={verified}')
 
